@@ -13,7 +13,7 @@
 <style>
 :root{color-scheme:light dark;
   --bg:light-dark(#eef2f1,#0f1719);--paper:light-dark(#f8faf9,#152023);--fg:light-dark(#1d2a2c,#e4ecec);--muted:light-dark(#5f6f72,#93a4a7);
-  --sea:light-dark(#dbe7ea,#13262b);--land:light-dark(#e9dfc9,#3a3527);--coast:light-dark(#b8a983,#6d6347);--line:light-dark(#d3dcdd,#26363a);
+  --sea:light-dark(#dbe7ea,#13262b);--border:light-dark(#8a7d5c,#a3966f);--river:light-dark(#6fa5b8,#3f7a8a);--land:light-dark(#e9dfc9,#3a3527);--coast:light-dark(#b8a983,#6d6347);--line:light-dark(#d3dcdd,#26363a);
   --terre:light-dark(#b5651d,#e0954f);--bateau:light-dark(#1f7a8c,#4fb8c9);--vol:light-dark(#c2410c,#f2794a);--accent:light-dark(#1f7a8c,#4fb8c9);
   --ok:light-dark(#2f7d4f,#5cc28a);--warn:light-dark(#a15c07,#e0a54f);--ko:light-dark(#b42318,#f07a6e);
   --body:"Source Sans 3","Segoe UI",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
@@ -212,7 +212,7 @@ function stats(etapes) {
 
 /* ---------- état ---------- */
 let db = null, downloads = null, sample = null;
-const S = { voyages: new Map(), idees: new Map(), etapes: [], cur: null, onglet: 'itin', vue: 'reel', lecture: false, sel: null, charge: { v: false, i: false } };
+const S = { voyages: new Map(), etapes: [], cur: null, onglet: 'itin', vue: 'reel', lecture: false, sel: null, charge: { v: false } };
 let unsubEtapes = null, carte = null, couches = null, terres = null, placer = null, pts = {};
 
 /* ---------- rendu ---------- */
@@ -233,7 +233,6 @@ function rendreAccueil() {
   document.title = 'Carnets de voyage';
   app.dataset.vue = 'accueil';
   const vs = [...S.voyages.values()].sort((a, b) => (b.depart || '').localeCompare(a.depart || ''));
-  const is = [...S.idees.values()].sort((a, b) => (a.nom || '').localeCompare(b.nom || ''));
   app.innerHTML = `
   <h1>Mes voyages</h1>
   <p class="sub">Préparer l'itinéraire, suivre le réel sur place, raconter au retour.</p>
@@ -246,19 +245,10 @@ function rendreAccueil() {
     <button class="card" data-a="nouveau-voyage"><b>+ Nouveau voyage</b><span class="r">Titre et date de départ, puis les étapes.</span></button>
   </div>
   ${S.charge.v && !vs.length ? '<p class="vide">Aucun voyage pour l\'instant.</p>' : ''}
-  <h2>Idées de destinations</h2>
-  <div class="cards">${is.map(i => `
-    <div class="card"><b>${esc(i.nom)}</b>
-      <span class="r">${[i.saison, i.duree, i.budget].filter(Boolean).map(esc).join(' · ') || 'Saison, durée, budget à préciser'}</span>
-      ${i.notes ? `<span class="r">${esc(i.notes)}</span>` : ''}
-      <div class="act"><button data-a="idee" data-id="${esc(i.id)}">Modifier</button>
-      ${i.voyageId && S.voyages.has(i.voyageId) ? `<a href="#v-${esc(i.voyageId)}">Voir le voyage</a>` : `<button data-a="convertir" data-id="${esc(i.id)}">Transformer en voyage</button>`}</div></div>`).join('')}
-    <button class="card" data-a="idee"><b>+ Nouvelle idée</b><span class="r">Destination, saison, durée, budget.</span></button>
-  </div>
   <h2>Sauvegarde</h2>
   <div class="rangee"><button data-a="sauver" ${downloads ? '' : 'disabled'}>Télécharger une sauvegarde complète</button>
     <label class="chk" style="cursor:pointer"><span style="border:1px solid var(--line);border-radius:6px;padding:8px 14px;background:var(--paper)">Restaurer une sauvegarde</span><input type="file" accept=".json,application/json" id="restaurer" hidden></label></div>
-  <p class="vide" style="font-size:13px">Les données restent sur ce téléphone. La sauvegarde contient voyages, étapes, hébergements, notes par jour et idées.</p>`;
+  <p class="vide" style="font-size:13px">Les données restent sur ce téléphone. La sauvegarde contient voyages, étapes, hébergements et notes par jour.</p>`;
 }
 
 function quitterVoyage() {
@@ -305,7 +295,7 @@ function majVoyage() {
   const v = S.voyages.get(S.cur); if (!v) return;
   const L = liste();
   $('#vhead').innerHTML = `
-    <div class="row"><h1>${esc(v.titre)}</h1><span class="tag ${v.statut === 'en cours' ? 'encours' : ''}">${esc(v.statut || '')}</span></div>
+    <h1>${esc(v.titre)}</h1>
     ${v.sousTitre ? `<p class="sub">${esc(v.sousTitre)}</p>` : ''}
     <div class="stats">${v.depart ? `<span>Départ <b>${esc(jm(jour(v.depart, 0)))}</b></span>` : ''}${stats(L).map(s => `<span><b>${s[0]}</b> ${esc(s[1])}</span>`).join('')}</div>
     <div class="rangee">
@@ -346,16 +336,28 @@ function majListe(L) {
 async function creerCarte() {
   zones = null; minis.forEach(x => x.remove()); minis = []; sigEnc = '';
   carte = LF.map('carte', { zoomSnap: .25, scrollWheelZoom: false, center: [20, 0], zoom: 2 });
-  carte.attributionControl.setPrefix('').addAttribution('Côtes : Natural Earth');
+  carte.attributionControl.setPrefix('').addAttribution('Fond : Natural Earth');
   couches = LF.layerGroup().addTo(carte);
   carte.on('click', ev => { if (placer) finirPlacement(ev.latlng); });
   const c = carte;
-  try {
-    if (!terres) { const r = await fetch('terres.json'); const t = await r.json(); terres = topojson.feature(t, t.objects.land); }
-    if (c !== carte) return;
-    LF.geoJSON(terres, { interactive: false, style: { color: col('--coast'), weight: .8, fillColor: col('--land'), fillOpacity: 1 } }).addTo(carte).bringToBack();
-  } catch (e) { /* carte sans côtes */ }
-  majCarte(liste(), true); majEncarts(liste());
+  try { await chargerFond(); } catch (e) { /* carte sans fond */ }
+  if (c !== carte) return;
+  fond(carte);
+  sigEnc = ''; majCarte(liste(), true); majEncarts(liste());
+}
+let lignes = null;
+async function chargerFond() {
+  if (!terres) { const t = await (await fetch('terres.json')).json(); terres = topojson.feature(t, t.objects.land); }
+  if (lignes === null) { try { const t = await (await fetch('lignes.json')).json(); lignes = { fr: topojson.feature(t, t.objects.frontieres), ri: topojson.feature(t, t.objects.rivieres) }; } catch (e) { lignes = false; } }
+}
+function fond(m) {   // terres, cours d'eau, frontières : sous les tracés
+  if (!m.getPane('fond')) m.createPane('fond').style.zIndex = 350;
+  const o = { interactive: false, pane: 'fond' };
+  if (terres) LF.geoJSON(terres, { ...o, style: { color: col('--coast'), weight: .8, fillColor: col('--land'), fillOpacity: 1 } }).addTo(m);
+  if (lignes) {
+    LF.geoJSON(lignes.ri, { ...o, style: { color: col('--river'), weight: 1.1, opacity: .9 } }).addTo(m);
+    LF.geoJSON(lignes.fr, { ...o, style: { color: col('--border'), weight: 1.2, dashArray: '5 3' } }).addTo(m);
+  }
 }
 function arc(a, b) {
   const [y1, x1] = a, [y2, x2] = b, cx = (x1 + x2) / 2 - (y2 - y1) * .2, cy = (y1 + y2) / 2 + (x2 - x1) * .2, p = [];
@@ -447,7 +449,7 @@ function majEncarts(L) {
     if (!m.length) { el.innerHTML = '<p class="vide" style="padding:14px">Aucune étape placée dans ce groupe.</p>'; return; }
     const mm = LF.map(el, { zoomControl: false, attributionControl: false, scrollWheelZoom: false, zoomSnap: .25 });
     mm.fitBounds(LF.latLngBounds(m.map(e => [e.lat, e.lon])), { padding: [36, 36], maxZoom: 13 });
-    if (terres) LF.geoJSON(terres, { interactive: false, style: { color: col('--coast'), weight: .8, fillColor: col('--land'), fillOpacity: 1 } }).addTo(mm);
+    fond(mm);
     const grp = LF.layerGroup().addTo(mm); traces(grp, m, st);
     regrouper(m, nums).forEach(x => {
       const mk = LF.marker([x.e.lat, x.e.lon], { icon: LF.divIcon({ className: '', html: `<span class="nb">${esc(x.nums.join('·'))}</span>`, iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(mm);
@@ -566,7 +568,7 @@ function majBilan() {
 }
 
 /* ---------- données ---------- */
-const refV = id => db.doc('voyages/' + id), refE = (v, e) => db.doc('voyages/' + v + '/etapes/' + e), refI = id => db.doc('idees/' + id);
+const refV = id => db.doc('voyages/' + id), refE = (v, e) => db.doc('voyages/' + v + '/etapes/' + e);
 async function ecrire(fn, ok) { try { await fn(); if (ok) toast(ok); } catch (e) { toast(e?.code === 'quota_exceeded' ? 'Stockage plein : supprimez des voyages.' : 'Enregistrement impossible : ' + (e?.message || 'erreur')); throw e; } }
 
 function ecouterEtapes(id) {
@@ -586,11 +588,6 @@ async function demarrer() {
     if (!s.metadata.fromCache) { S.charge.v = true; clearTimeout(t); etat.textContent = ''; }
     if (S.cur && app.dataset.vue?.startsWith(S.cur)) { if (!occupe()) majVoyage(); } else rendre();
   }, e => { clearTimeout(t); etat.textContent = 'Erreur de données : ' + e.message; });
-  db.collection('idees').onSnapshot(s => {
-    S.idees = new Map(s.docs.map(d => [d.id, { id: d.id, ...d.data() }]));
-    S.charge.i = true;
-    if (!S.cur) rendre();
-  }, () => {});
   claude.use('sample').then(f => { sample = f; });
   claude.use('downloads').then(d => { downloads = d; if (!S.cur) rendre(); });
   claude.use('desktop').then(async d => {
@@ -622,8 +619,8 @@ function confirmer(msg, libelle = 'Supprimer') {
   });
 }
 
-function dlgVoyage(v, idee) {
-  const n = !v; v = v || { titre: idee?.nom || '', statut: 'en préparation', depart: '' };
+function dlgVoyage(v) {
+  const n = !v; v = v || { titre: '', statut: 'en préparation', depart: '' };
   ouvrir(`<h3>${n ? 'Nouveau voyage' : 'Modifier le voyage'}</h3>
     <label>Titre<input name="titre" required value="${esc(v.titre)}"></label>
     <label>Sous-titre<input name="sousTitre" value="${esc(v.sousTitre || '')}" placeholder="Le parcours en une phrase"></label>
@@ -636,7 +633,6 @@ function dlgVoyage(v, idee) {
     if (n) {
       const id = rid();
       await ecrire(() => refV(id).set({ ...d, fige: null, cree: Date.now() }));
-      if (idee) await ecrire(() => refI(idee.id).update({ voyageId: id }));
       location.hash = 'v-' + id;
     } else await ecrire(() => refV(v.id).update(d), 'Voyage enregistré');
   });
@@ -648,7 +644,6 @@ async function supprimerVoyage(id) {
     const s = await db.collection('voyages/' + id + '/etapes').get();
     for (const d of s.docs) await refE(id, d.id).delete();
     await refV(id).delete();
-    for (const i of S.idees.values()) if (i.voyageId === id) await refI(i.id).update({ voyageId: null });
     location.hash = ''; toast('Voyage supprimé');
   } catch (e) { toast('Suppression incomplète : ' + (e?.message || 'erreur')); }
 }
@@ -759,22 +754,6 @@ async function figer() {
   await ecrire(() => refV(v.id).update({ fige: { le: `${d}/${m}/${y}`, depart: v.depart || '', etapes } }), 'Prévisionnel figé');
 }
 
-function dlgIdee(i) {
-  const n = !i; i = i || {};
-  ouvrir(`<h3>${n ? 'Nouvelle idée' : 'Modifier l\'idée'}</h3>
-    <label>Destination<input name="nom" required value="${esc(i.nom || '')}" placeholder="Pays ou région"></label>
-    <div class="cols3"><label>Saison<input name="saison" value="${esc(i.saison || '')}" placeholder="Mois favorables"></label>
-    <label>Durée<input name="duree" value="${esc(i.duree || '')}" placeholder="Ex. 3 semaines"></label>
-    <label>Budget<input name="budget" value="${esc(i.budget || '')}" placeholder="Indicatif"></label></div>
-    <label>Notes<textarea name="notes" placeholder="Envies, contraintes, liens">${esc(i.notes || '')}</textarea></label>
-    <div class="btns">${n ? '' : '<button value="suppr" class="danger gauche" formnovalidate>Supprimer</button>'}<button value="annuler" formnovalidate>Annuler</button><button value="ok" class="pri">Enregistrer</button></div>`,
-  async (b, f) => {
-    if (b === 'suppr') { dlg.close(); if (await confirmer(`Supprimer l'idée « ${i.nom} » ?`)) await ecrire(() => refI(i.id).delete(), 'Idée supprimée'); return false; }
-    const d = { nom: f.get('nom').trim(), saison: f.get('saison').trim(), duree: f.get('duree').trim(), budget: f.get('budget').trim(), notes: f.get('notes').trim() };
-    if (n) await ecrire(() => refI(rid()).set({ ...d, voyageId: null, cree: Date.now() }), 'Idée ajoutée');
-    else await ecrire(() => refI(i.id).update(d), 'Idée enregistrée');
-  });
-}
 
 /* ---------- exports ---------- */
 const slug = s => (s || 'voyage').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'voyage';
@@ -808,7 +787,7 @@ async function exportCarnet() {
 }
 async function sauvegarder() {
   try {
-    const out = { app: 'carnets-de-voyage', version: 1, le: today(), voyages: [], idees: [...S.idees.values()] };
+    const out = { app: 'carnets-de-voyage', version: 1, le: today(), voyages: [] };
     for (const v of S.voyages.values()) {
       const s = await db.collection('voyages/' + v.id + '/etapes').get();
       out.voyages.push({ ...v, etapes: s.docs.map(d => ({ id: d.id, ...d.data() })) });
@@ -819,7 +798,7 @@ async function sauvegarder() {
 async function restaurer(file) {
   let j; try { j = JSON.parse(await file.text()); } catch (e) { return toast('Fichier illisible'); }
   if (j?.app !== 'carnets-de-voyage' || !Array.isArray(j.voyages)) return toast('Ce fichier n\'est pas une sauvegarde de l\'app');
-  if (!await confirmer(`Restaurer ${pl(j.voyages.length, 'voyage')} et ${pl((j.idees || []).length, 'idée')} ? Les éléments de même identifiant seront remplacés.`, 'Restaurer')) return;
+  if (!await confirmer(`Restaurer ${pl(j.voyages.length, 'voyage')} ? Les éléments de même identifiant seront remplacés.`, 'Restaurer')) return;
   const ok = s => /^[A-Za-z0-9_.~:@+-]{1,100}$/.test(s);
   try {
     for (const { etapes = [], id, ...v } of j.voyages) {
@@ -827,7 +806,6 @@ async function restaurer(file) {
       await refV(id).set(v);
       for (const { id: eid, ...e } of etapes) if (ok(eid)) await refE(id, eid).set(e);
     }
-    for (const { id, ...i } of j.idees || []) if (ok(id)) await refI(id).set(i);
     toast('Sauvegarde restaurée');
   } catch (e) { toast('Restauration incomplète : ' + (e?.message || 'erreur')); }
 }
@@ -840,8 +818,6 @@ document.addEventListener('click', async ev => {
   if (!b) return;
   const a = b.dataset.a, id = b.dataset.id;
   if (a === 'nouveau-voyage') dlgVoyage();
-  else if (a === 'idee') dlgIdee(id && S.idees.get(id));
-  else if (a === 'convertir') dlgVoyage(null, S.idees.get(id));
   else if (a === 'onglet') { S.onglet = b.dataset.o; S.lecture = false; rendre(); }
   else if (a === 'vue') { S.vue = b.dataset.o; majVoyage(); }
   else if (a === 'modif-voyage') dlgVoyage(S.voyages.get(S.cur));
