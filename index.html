@@ -130,6 +130,13 @@ li.annule b{text-decoration:line-through;color:var(--muted)}
 .jour textarea{min-height:56px}
 .jour .jours{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:10px}
 .jour.tr h3{color:var(--muted)}
+details.jour{display:block}
+.jour summary{list-style:none;cursor:pointer;display:grid;gap:2px}
+.jour summary::-webkit-details-marker{display:none}
+.jour summary h3::before{content:'▸ ';color:var(--muted)}
+.jour[open] summary h3::before{content:'▾ '}
+.jour .rempli{font-size:13px;color:var(--muted)}
+.jour .corps{display:grid;gap:10px;margin-top:10px}
 .lecture .heb{margin:8px 0}.lecture .jl{margin-top:10px}.lecture .jl p{margin:2px 0 6px}
 .lecture{max-width:760px}
 .lecture article{margin-bottom:36px}
@@ -245,7 +252,6 @@ function rendreAccueil() {
   <div class="cards">${vs.map(v => `
     <a class="card" href="#v-${esc(v.id)}"><b>${esc(v.titre)}</b>
       <span class="d">${v.depart ? 'Départ ' + esc(jm(jour(v.depart, 0))) + '/' + esc(v.depart.slice(0, 4)) : 'Date à fixer'}</span>
-      <span class="r">${esc(v.sousTitre || '')}</span>
       <span class="tag ${v.statut === 'en cours' ? 'encours' : ''}">${esc(v.statut || 'en préparation')}</span></a>`).join('')}
     <button class="card" data-a="nouveau-voyage"><b>+ Nouveau voyage</b><span class="r">Titre et date de départ, puis les étapes.</span></button>
   </div>
@@ -302,7 +308,6 @@ function majVoyage() {
   const L = liste();
   $('#vhead').innerHTML = `
     <h1>${esc(v.titre)}</h1>
-    ${v.sousTitre ? `<p class="sub">${esc(v.sousTitre)}</p>` : ''}
     <div class="stats">${v.depart ? `<span>Départ <b>${esc(jm(jour(v.depart, 0)))}</b></span>` : ''}${stats(L).map(s => `<span><b>${s[0]}</b> ${esc(s[1])}</span>`).join('')}</div>
     <div class="rangee">
       ${v.fige ? `<span class="seg"><button data-a="vue" data-o="prevu" aria-pressed="${S.vue === 'prevu'}">Prévu</button><button data-a="vue" data-o="reel" aria-pressed="${S.vue === 'reel'}">Réel</button></span>
@@ -544,9 +549,26 @@ function cartesCarnet(v) {   // une carte par étape ou transit, avec ses champs
     return { e, champs };
   });
 }
+/* pliage du carnet : à l'ouverture d'un voyage, seule l'étape du jour est dépliée */
+let plis = { v: null, ouverts: new Set(), defiler: false };
+function initPlis(v, cartes) {
+  if (plis.v === v.id) return;
+  plis = { v: v.id, ouverts: new Set(), defiler: false };
+  if (!v.depart) return;
+  const d = Math.round((jour(today(), 0) - jour(v.depart, 0)) / 864e5);
+  const dedans = ({ e }) => e.j0 !== undefined && d >= e.j0 && d < e.j0 + Math.max(1, e.nuits || 0);
+  const c = cartes.find(x => !x.e.transit && dedans(x)) || cartes.find(dedans);
+  if (c) { plis.ouverts.add(c.e.id); plis.defiler = true; }
+}
+function rempli(e, champs) {
+  const n = champs.filter(c => c.val.trim()).length;
+  return [champs.length ? `${n}/${champs.length} ${champs.length > 1 ? 'jours notés' : 'jour noté'}` : '', (e.hebergement || '').trim() ? 'hébergement ✓' : ''].filter(Boolean).join(' · ') || 'rien de noté';
+}
+document.addEventListener('toggle', ev => { const d = ev.target; if (d.dataset?.pli && plis.v === S.cur) { if (d.open) plis.ouverts.add(d.dataset.pli); else plis.ouverts.delete(d.dataset.pli); } }, true);
 function majCarnet() {
   const box = $('#carnet'); if (!box) return;
   const v = S.voyages.get(S.cur), cartes = cartesCarnet(v);
+  initPlis(v, cartes);
   const para = t => String(t).split(/\n{2,}/).filter(Boolean).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
   if (S.lecture) {
     box.innerHTML = `<div class="rangee" style="margin-bottom:16px"><button data-a="lecture">Revenir à la saisie</button></div>
@@ -557,11 +579,12 @@ function majCarnet() {
         ${pleins.map(c => `<div class="jl"><div class="dates">${esc(c.lib)}</div>${para(c.val)}</div>`).join('') || (e.hebergement ? '' : '<p class="what">Rien de noté.</p>')}</article>`; }).join('') || '<p class="vide">Le carnet est vide.</p>'}</div>`;
     return;
   }
-  box.innerHTML = `<div class="rangee" style="margin-bottom:16px"><button class="pri" data-a="lecture">Vue lecture</button>
-    <span class="vide" style="font-size:13px">Hébergement et activités par jour. Chaque champ s'enregistre quand vous le quittez.</span></div>
-  ${cartes.map(({ e, champs }) => `<div class="jour ${e.transit ? 'tr' : ''}"><div class="row"><h3>${esc(e.nom)}</h3><span class="dates">${esc(e.dates)} · ${esc(pl(e.nuits || 0, 'nuit'))}</span></div>
+  box.innerHTML = `<div class="rangee" style="margin-bottom:16px"><button class="pri" data-a="lecture">Vue lecture</button><button data-a="tout-deplier">Tout déplier</button><button data-a="tout-plier">Tout replier</button>
+    <span class="vide" style="font-size:13px">Chaque champ s'enregistre quand vous le quittez.</span></div>
+  ${cartes.map(({ e, champs }) => `<details class="jour ${e.transit ? 'tr' : ''}" data-pli="${esc(e.id)}" ${plis.ouverts.has(e.id) ? 'open' : ''}><summary><div class="row"><h3>${esc(e.nom)}</h3><span class="dates">${esc(e.dates)} · ${esc(pl(e.nuits || 0, 'nuit'))}</span></div><span class="rempli">${esc(rempli(e, champs))}</span></summary><div class="corps">
     <label>Hébergement<textarea rows="2" data-e="${esc(e.id)}" data-k="h" placeholder="${e.transit ? 'Ex. bus de nuit, couchette' : 'Nom, adresse, impressions'}">${esc(e.hebergement || '')}</textarea></label>
-    <div class="jours">${champs.map(c => `<label>${esc(c.lib)}<textarea rows="2" data-e="${esc(e.id)}" data-k="${c.cle}" placeholder="Activités du jour">${esc(c.val)}</textarea></label>`).join('')}</div></div>`).join('') || '<p class="vide">Ajoutez des étapes dans l\'onglet Itinéraire.</p>'}`;
+    <div class="jours">${champs.map(c => `<label>${esc(c.lib)}<textarea rows="2" data-e="${esc(e.id)}" data-k="${c.cle}" placeholder="Activités du jour">${esc(c.val)}</textarea></label>`).join('')}</div></div></details>`).join('') || '<p class="vide">Ajoutez des étapes dans l\'onglet Itinéraire.</p>'}`;
+  if (plis.defiler) { plis.defiler = false; box.querySelector('details[open]')?.scrollIntoView({ block: 'start' }); }
 }
 
 /* ---------- bilan ---------- */
@@ -657,13 +680,12 @@ function dlgVoyage(v) {
   const n = !v; v = v || { titre: '', statut: 'en préparation', depart: '' };
   ouvrir(`<h3>${n ? 'Nouveau voyage' : 'Modifier le voyage'}</h3>
     <label>Titre<input name="titre" required value="${esc(v.titre)}"></label>
-    <label>Sous-titre<input name="sousTitre" value="${esc(v.sousTitre || '')}" placeholder="Le parcours en une phrase"></label>
     <div class="cols"><label>Date de départ<input type="date" name="depart" value="${esc(v.depart || '')}"></label>
     <label>Statut<select name="statut">${STATUTS_V.map(s => `<option ${s === v.statut ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
     <div class="btns">${n ? '' : '<button value="suppr" class="danger gauche" formnovalidate>Supprimer le voyage</button>'}<button value="annuler" formnovalidate>Annuler</button><button value="ok" class="pri">Enregistrer</button></div>`,
   async (b, f) => {
     if (b === 'suppr') { dlg.close(); return supprimerVoyage(v.id), false; }
-    const d = { titre: f.get('titre').trim(), sousTitre: f.get('sousTitre').trim(), depart: f.get('depart'), statut: f.get('statut'), maj: Date.now() };
+    const d = { titre: f.get('titre').trim(), depart: f.get('depart'), statut: f.get('statut'), maj: Date.now() };
     if (n) {
       const id = rid();
       await ecrire(() => refV(id).set({ ...d, fige: null, cree: Date.now() }));
@@ -816,7 +838,7 @@ async function exportCarnet() {
   const v = S.voyages.get(S.cur);
   const para = t => String(t).split(/\n{2,}/).filter(Boolean).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
   const corps = cartesCarnet(v).map(({ e, champs }) => `<article><h2>${esc(e.nom)}</h2><div class="d">${esc(e.dates)} · ${esc(pl(e.nuits || 0, 'nuit'))}</div>${e.hebergement ? `<p><b>Hébergement</b> · ${esc(e.hebergement)}</p>` : ''}${champs.filter(c => c.val.trim()).map(c => `<div class="d" style="margin-top:12px">${esc(c.lib)}</div>${para(c.val)}`).join('')}</article>`).join('');
-  const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(v.titre)}</title><style>body{margin:0 auto;max-width:760px;padding:32px 18px;font:17px/1.6 system-ui,sans-serif;color:#1d2a2c;background:#f8faf9}h1{font-size:40px;line-height:1.05;margin:0 0 6px}h2{margin:0;font-size:24px}.d{font-family:ui-monospace,monospace;font-size:13px;color:#5f6f72}p{margin:4px 0 8px}article{margin:36px 0;break-inside:avoid-page}</style></head><body><h1>${esc(v.titre)}</h1><p>${esc(v.sousTitre || '')}</p>${corps}</body></html>`;
+  const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(v.titre)}</title><style>body{margin:0 auto;max-width:760px;padding:32px 18px;font:17px/1.6 system-ui,sans-serif;color:#1d2a2c;background:#f8faf9}h1{font-size:40px;line-height:1.05;margin:0 0 6px}h2{margin:0;font-size:24px}.d{font-family:ui-monospace,monospace;font-size:13px;color:#5f6f72}p{margin:4px 0 8px}article{margin:36px 0;break-inside:avoid-page}</style></head><body><h1>${esc(v.titre)}</h1>${corps}</body></html>`;
   await telecharger(slug(v.titre) + '-carnet.html', html);
 }
 async function sauvegarder() {
@@ -864,6 +886,8 @@ document.addEventListener('click', async ev => {
   else if (a === 'descendre') { ev.stopPropagation(); deplacer(id, 1); }
   else if (a === 'annuler-placement') finirPlacement(null);
   else if (a === 'lecture') { S.lecture = !S.lecture; rendre(); }
+  else if (a === 'tout-deplier') { cartesCarnet(S.voyages.get(S.cur)).forEach(({ e }) => plis.ouverts.add(e.id)); majCarnet(); }
+  else if (a === 'tout-plier') { plis.ouverts.clear(); majCarnet(); }
   else if (a === 'sauver') sauvegarder();
 });
 document.addEventListener('keydown', ev => { const li = ev.target.closest?.('li.et[data-k]'); if (li && ev.key === 'Enter' && ev.target === li) selection(li.dataset.k); });
