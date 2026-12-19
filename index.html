@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carnets de voyage</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f7a8c">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#eef2f1,#0f1719);--paper:light-dark(#f8faf9,#152023);--fg:light-dark(#1d2a2c,#e4ecec);--muted:light-dark(#5f6f72,#93a4a7);
+  --sea:light-dark(#dbe7ea,#13262b);--land:light-dark(#e9dfc9,#3a3527);--coast:light-dark(#b8a983,#6d6347);--line:light-dark(#d3dcdd,#26363a);
+  --terre:light-dark(#b5651d,#e0954f);--bateau:light-dark(#1f7a8c,#4fb8c9);--vol:light-dark(#c2410c,#f2794a);--accent:light-dark(#1f7a8c,#4fb8c9);
+  --ok:light-dark(#2f7d4f,#5cc28a);--warn:light-dark(#a15c07,#e0a54f);--ko:light-dark(#b42318,#f07a6e);
+  --body:"Source Sans 3","Segoe UI",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 var(--body);overflow-x:clip}
+a{color:var(--accent)}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:40px;padding:6px 14px;border-radius:6px;border:1px solid var(--line);background:var(--paper);cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.pri{background:var(--accent);border-color:var(--accent);color:var(--paper);font-weight:600}
+button.ghost{border-color:transparent;background:transparent}
+button.danger{color:var(--ko)}
+input,select,textarea{font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);width:100%}
+textarea{min-height:90px;resize:vertical}
+label{display:grid;gap:4px;font-size:14px;color:var(--muted)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px 48px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;max-width:1240px;margin:0 auto}
+.top b{font-size:20px;font-weight:700;margin-right:auto}
+.top .etat{font-size:13px;color:var(--muted)}
+</style>
+<div class="top"><b><a href="#" style="color:inherit;text-decoration:none">Carnets de voyage</a></b><span class="etat" id="etat">Connexion aux données…</span><button id="installer" hidden>Installer sur le bureau</button></div>
+
+<style>
+h1{font-size:clamp(28px,4vw,42px);line-height:1.05;margin:8px 0 6px}
+h2{font-size:18px;margin:28px 0 10px}
+.sub{color:var(--muted);margin:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:grid;gap:4px;text-align:left;align-content:start}
+a.card{text-decoration:none;color:inherit}
+a.card:hover{border-color:var(--accent)}
+.card b{font-size:18px}
+.card .d{font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+.card .r{font-size:14px;color:var(--muted)}
+.card .act{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.tag{justify-self:start;font-size:12.5px;padding:1px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.tag.encours{border-color:var(--accent);color:var(--accent)}
+.vide{color:var(--muted);font-size:15px}
+.rangee{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+</style>
+<main class="wrap" id="app"><p class="vide">Chargement…</p></main>
+
+<style>
+.vhead{display:grid;gap:10px;margin-bottom:16px}
+.stats{display:flex;flex-wrap:wrap;gap:6px 18px;font-family:var(--mono);font-size:13px;color:var(--muted)}
+.stats b{color:var(--fg);font-weight:500}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:4px 0 16px;flex-wrap:wrap}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted)}
+.tabs button[aria-selected=true]{color:var(--fg);border-bottom-color:var(--accent);font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:36px}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--paper);font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (min-width:861px){.gauche.colle{position:sticky;top:12px}}
+.encarts{display:grid;gap:12px;margin-top:12px}
+.encart{background:var(--paper);border:1px solid var(--line);border-radius:8px;overflow:hidden;scroll-margin-top:12px}
+.encart .et-t{display:flex;justify-content:space-between;gap:8px;padding:8px 14px;font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.encart .et-t span{letter-spacing:.05em}
+.encart .mini{height:260px;background:var(--sea)}
+.nb{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--fg);color:var(--paper);font:500 12px/1 var(--mono);border:2px solid var(--paper)}
+.encart.on{outline:2px solid var(--accent)}
+.lignes-encart{display:grid;gap:10px}
+.lignes-encart fieldset{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:grid;gap:8px;margin:0}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.mapbox{background:var(--paper);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#carte{height:min(70vh,620px);background:var(--sea)}
+@media (max-width:860px){#carte{height:52vh}}
+.leaflet-container{background:var(--sea);font-family:var(--body)}
+.lbl{background:transparent;border:0;box-shadow:none;font-weight:600;font-size:15px;color:var(--fg);text-shadow:0 0 3px var(--sea),0 0 3px var(--sea),0 0 3px var(--sea),0 0 3px var(--sea);padding:0;white-space:nowrap}
+@media (max-width:600px){.lbl{font-size:13px}}
+.zone{font-family:var(--mono);font-size:13px;letter-spacing:.3em;color:var(--muted);opacity:.55;white-space:nowrap;pointer-events:none;text-transform:uppercase}
+.lbl::before{display:none}.lbl.cache{display:none}.lbl.on{color:var(--accent)}
+.placer #carte{cursor:crosshair}
+.bandeau{padding:8px 14px;background:color-mix(in srgb,var(--accent) 14%,transparent);font-size:14px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;padding:10px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:8px}.legend svg{width:34px;height:8px}
+.book{background:var(--paper);border:1px solid var(--line);border-radius:8px}
+.book .bt{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px}
+.book .bt b{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+ol{list-style:none;margin:0;padding:0}
+li.et{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;padding:10px 14px;border-top:1px solid var(--line);align-items:start}
+li.et[data-k]{cursor:pointer}
+li.et.on,li.et[data-k]:hover{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.num{font-family:var(--mono);font-size:13px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--fg);color:var(--paper)}
+li.transit .num{background:transparent;color:var(--muted);border:1px dashed var(--muted)}
+li.annule .num{background:transparent;color:var(--ko);border:1px solid var(--ko)}
+li.annule b{text-decoration:line-through;color:var(--muted)}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.n{font-family:var(--mono);font-size:12.5px;color:var(--accent);white-space:nowrap}
+.dates{font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+.what{font-size:14px;color:var(--muted)}
+.ecart{font-size:13px;color:var(--warn)}
+.badge{font-size:12px;padding:0 8px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.b-fait{color:var(--ok)}.b-modifie{color:var(--warn)}.b-annule{color:var(--ko)}.b-imprevu{color:var(--accent)}
+.ops{display:flex;flex-direction:column;gap:2px}
+.ops button{min-height:30px;padding:0 8px;font-size:13px}
+</style>
+
+<style>
+.jour{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:12px;display:grid;gap:10px}
+.jour h3{margin:0;font-size:18px}
+.jour textarea{min-height:56px}
+.jour .jours{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:10px}
+.jour.tr h3{color:var(--muted)}
+.lecture .heb{margin:8px 0}.lecture .jl{margin-top:10px}.lecture .jl p{margin:2px 0 6px}
+.lecture{max-width:760px}
+.lecture article{margin-bottom:36px}
+.lecture h3{font-size:22px;margin:0 0 2px}
+.lecture p{margin:8px 0}
+.lecture .ph{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:10px}
+.lecture .ph img{width:100%;border-radius:6px;display:block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpis div{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:grid}
+.kpis b{font-size:34px;line-height:1.1}.kpis span{color:var(--muted);font-size:14px}
+.barres{display:grid;gap:10px;max-width:760px}
+.barre{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.barre div{height:14px;background:var(--line);border-radius:7px;overflow:hidden}.barre i{display:block;height:100%;border-radius:7px}
+.barre b{font-family:var(--mono);font-size:12.5px;font-weight:500;white-space:nowrap}
+.scroll{overflow-x:auto}
+table.cmp{border-collapse:collapse;background:var(--paper);border:1px solid var(--line);border-radius:8px;min-width:420px}
+.cmp th,.cmp td{padding:8px 14px;text-align:right;border-top:1px solid var(--line);font-size:14px}
+.cmp th:first-child,.cmp td:first-child{text-align:left}.cmp th{color:var(--muted);font-weight:600;border-top:0}
+.cmp td.diff{color:var(--warn);font-weight:600}
+ol.ecarts li{padding:8px 0;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+</style>
+
+<style>
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--fg);padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 24px)}
+dialog::backdrop{background:rgb(0 0 0 / .35)}
+dialog form{display:grid;gap:12px;padding:18px}
+dialog h3{margin:0;font-size:20px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cols3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+@media (max-width:480px){.cols,.cols3{grid-template-columns:1fr}}
+.chk{display:flex;gap:8px;align-items:center;color:var(--fg);font-size:15px}.chk input{width:auto}
+.btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.btns .gauche{margin-right:auto}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--fg);color:var(--paper);padding:10px 16px;border-radius:8px;font-size:14px;z-index:2000;max-width:90vw}
+</style>
+
+<dialog id="dlg"><form method="dialog" id="dlgf"></form></dialog>
+<div id="toast" class="toast" hidden></div>
+
+<script src="local-db.js"></script>
+<script src="leaflet.js"></script>
+<script src="topojson-client.min.js"></script>
+<script>
+{
+/* ---------- utilitaires ---------- */
+const $ = s => document.querySelector(s);
+const LF = window.L;
+const app = $('#app'), etat = $('#etat');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pl = (n, m) => n + ' ' + m + (n > 1 ? 's' : '');
+const STATUTS_V = ['idée', 'en préparation', 'en cours', 'terminé'];
+const STATUTS_E = { prevu: 'Prévu', fait: 'Fait', modifie: 'Modifié', annule: 'Annulé' };
+const MODES = { '': '—', terre: 'Route', bateau: 'Bateau', vol: 'Avion' };
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3500); }
+function col(v) { const e = document.createElement('i'); e.style.color = `var(${v})`; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+/* dates : jour 0 = date de départ (UTC pour éviter les décalages) */
+function jour(iso, plus) { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + plus)); }
+const jm = d => `${d.getUTCDate()}/${d.getUTCMonth() + 1}`;
+function plage(iso, debut, nuits) {
+  if (!iso) return '';
+  const a = jour(iso, debut);
+  if (nuits <= 1) return jm(a);
+  const b = jour(iso, debut + nuits - 1);
+  return a.getUTCMonth() === b.getUTCMonth() ? `${a.getUTCDate()}–${jm(b)}` : `${jm(a)}–${jm(b)}`;
+}
+function calcul(etapes, depart) {   // ajoute .dates aux étapes non annulées
+  let j = 0;
+  return etapes.map(e => {
+    if (e.statut === 'annule') return { ...e, dates: 'annulée' };
+    const r = { ...e, j0: j, dates: plage(depart, j, Math.max(1, e.nuits || 0)) };
+    if (e.nuits === 0) r.dates = plage(depart, j, 1);
+    j += e.nuits || 0;
+    return r;
+  });
+}
+function stats(etapes) {
+  const v = etapes.filter(e => e.statut !== 'annule'), l = v.filter(e => !e.transit);
+  const n = [v.reduce((s, e) => s + (e.nuits || 0), 0), l.length, l.filter(e => e.arrivee === 'vol').length, l.filter(e => e.arrivee === 'bateau').length, v.filter(e => e.transit).length];
+  const m = [['nuit', 'nuits'], ['étape', 'étapes'], ['vol', 'vols'], ['trajet en bateau', 'trajets en bateau'], ['transit de nuit', 'transits de nuit']];
+  return n.map((x, i) => [x, m[i][x > 1 ? 1 : 0]]).filter(s => s[0] > 0);
+}
+
+/* ---------- état ---------- */
+let db = null, downloads = null, sample = null;
+const S = { voyages: new Map(), idees: new Map(), etapes: [], cur: null, onglet: 'itin', vue: 'reel', lecture: false, sel: null, charge: { v: false, i: false } };
+let unsubEtapes = null, carte = null, couches = null, terres = null, placer = null, pts = {};
+
+/* ---------- rendu ---------- */
+function occupe() { const a = document.activeElement; return a && app.contains(a) && /TEXTAREA|INPUT/.test(a.tagName); }
+let enAttente = false;
+function rendre() {
+  if (occupe()) { enAttente = true; return; }
+  enAttente = false;
+  const m = location.hash.match(/^#v-([a-z0-9-]+)$/);
+  if (m) return rendreVoyage(m[1]);
+  quitterVoyage();
+  rendreAccueil();
+}
+app.addEventListener('focusout', () => setTimeout(() => { if (enAttente && !occupe()) rendre(); }, 50));
+addEventListener('hashchange', () => { S.onglet = 'itin'; S.vue = 'reel'; S.lecture = false; S.sel = null; rendre(); scrollTo(0, 0); });
+
+function rendreAccueil() {
+  document.title = 'Carnets de voyage';
+  app.dataset.vue = 'accueil';
+  const vs = [...S.voyages.values()].sort((a, b) => (b.depart || '').localeCompare(a.depart || ''));
+  const is = [...S.idees.values()].sort((a, b) => (a.nom || '').localeCompare(b.nom || ''));
+  app.innerHTML = `
+  <h1>Mes voyages</h1>
+  <p class="sub">Préparer l'itinéraire, suivre le réel sur place, raconter au retour.</p>
+  <h2>Voyages</h2>
+  <div class="cards">${vs.map(v => `
+    <a class="card" href="#v-${esc(v.id)}"><b>${esc(v.titre)}</b>
+      <span class="d">${v.depart ? 'Départ ' + esc(jm(jour(v.depart, 0))) + '/' + esc(v.depart.slice(0, 4)) : 'Date à fixer'}</span>
+      <span class="r">${esc(v.sousTitre || '')}</span>
+      <span class="tag ${v.statut === 'en cours' ? 'encours' : ''}">${esc(v.statut || 'en préparation')}</span></a>`).join('')}
+    <button class="card" data-a="nouveau-voyage"><b>+ Nouveau voyage</b><span class="r">Titre et date de départ, puis les étapes.</span></button>
+  </div>
+  ${S.charge.v && !vs.length ? '<p class="vide">Aucun voyage pour l\'instant.</p>' : ''}
+  <h2>Idées de destinations</h2>
+  <div class="cards">${is.map(i => `
+    <div class="card"><b>${esc(i.nom)}</b>
+      <span class="r">${[i.saison, i.duree, i.budget].filter(Boolean).map(esc).join(' · ') || 'Saison, durée, budget à préciser'}</span>
+      ${i.notes ? `<span class="r">${esc(i.notes)}</span>` : ''}
+      <div class="act"><button data-a="idee" data-id="${esc(i.id)}">Modifier</button>
+      ${i.voyageId && S.voyages.has(i.voyageId) ? `<a href="#v-${esc(i.voyageId)}">Voir le voyage</a>` : `<button data-a="convertir" data-id="${esc(i.id)}">Transformer en voyage</button>`}</div></div>`).join('')}
+    <button class="card" data-a="idee"><b>+ Nouvelle idée</b><span class="r">Destination, saison, durée, budget.</span></button>
+  </div>
+  <h2>Sauvegarde</h2>
+  <div class="rangee"><button data-a="sauver" ${downloads ? '' : 'disabled'}>Télécharger une sauvegarde complète</button>
+    <label class="chk" style="cursor:pointer"><span style="border:1px solid var(--line);border-radius:6px;padding:8px 14px;background:var(--paper)">Restaurer une sauvegarde</span><input type="file" accept=".json,application/json" id="restaurer" hidden></label></div>
+  <p class="vide" style="font-size:13px">Les données restent sur ce téléphone. La sauvegarde contient voyages, étapes, hébergements, notes par jour et idées.</p>`;
+}
+
+function quitterVoyage() {
+  if (unsubEtapes) { unsubEtapes(); unsubEtapes = null; }
+  if (carte) { carte.remove(); carte = null; }
+  S.cur = null; S.etapes = [];
+}
+
+function rendreVoyage(id) {
+  const v = S.voyages.get(id);
+  if (!v) { app.innerHTML = S.charge.v ? '<h1>Voyage introuvable</h1><p><a href="#">Retour à l\'accueil</a></p>' : '<p class="vide">Chargement…</p>'; return; }
+  if (S.cur !== id) { quitterVoyage(); S.cur = id; ecouterEtapes(id); }
+  document.title = v.titre;
+  const cle = id + ':' + S.onglet + ':' + S.lecture;
+  if (app.dataset.vue !== cle) {
+    app.dataset.vue = cle;
+    if (carte) { carte.remove(); carte = null; }
+    app.innerHTML = `<a href="#" style="font-size:14px">← Tous les voyages</a>
+      <div class="vhead" id="vhead"></div>
+      <div class="tabs" role="tablist">
+        <button role="tab" data-a="onglet" data-o="itin" aria-selected="${S.onglet === 'itin'}">Itinéraire</button>
+        <button role="tab" data-a="onglet" data-o="carnet" aria-selected="${S.onglet === 'carnet'}">Carnet</button>
+        <button role="tab" data-a="onglet" data-o="bilan" aria-selected="${S.onglet === 'bilan'}">Bilan</button></div>
+      ${S.onglet === 'itin' ? `<div class="grid">
+        <div class="gauche" id="gauche"><div class="mapbox" id="mapbox"><div id="bandeau"></div><div id="carte" role="img" aria-label="Carte de l'itinéraire"></div>
+          <div class="legend" aria-hidden="true">
+            <span><svg viewBox="0 0 34 8"><line x1="1" y1="4" x2="33" y2="4" stroke="var(--terre)" stroke-width="2.6" stroke-linecap="round"/></svg>Route</span>
+            <span><svg viewBox="0 0 34 8"><line x1="1" y1="4" x2="33" y2="4" stroke="var(--bateau)" stroke-width="2.6" stroke-dasharray="2 6" stroke-linecap="round"/></svg>Bateau</span>
+            <span><svg viewBox="0 0 34 8"><line x1="1" y1="4" x2="33" y2="4" stroke="var(--vol)" stroke-width="2" stroke-dasharray="9 7"/></svg>Avion</span></div></div>
+          <div id="encarts" class="encarts"></div></div>
+        <section class="book" id="book"></section></div>` : S.onglet === 'carnet' ? `<div id="carnet"></div>` : `<div id="bilan"></div>`}`;
+    if (S.onglet === 'itin') creerCarte();
+  }
+  majVoyage();
+}
+
+function liste() {   // étapes affichées selon la vue
+  const v = S.voyages.get(S.cur);
+  if (S.vue === 'prevu' && v.fige) return calcul(v.fige.etapes, v.fige.depart || v.depart);
+  return calcul(S.etapes, v.depart);
+}
+
+function majVoyage() {
+  const v = S.voyages.get(S.cur); if (!v) return;
+  const L = liste();
+  $('#vhead').innerHTML = `
+    <div class="row"><h1>${esc(v.titre)}</h1><span class="tag ${v.statut === 'en cours' ? 'encours' : ''}">${esc(v.statut || '')}</span></div>
+    ${v.sousTitre ? `<p class="sub">${esc(v.sousTitre)}</p>` : ''}
+    <div class="stats">${v.depart ? `<span>Départ <b>${esc(jm(jour(v.depart, 0)))}</b></span>` : ''}${stats(L).map(s => `<span><b>${s[0]}</b> ${esc(s[1])}</span>`).join('')}</div>
+    <div class="rangee">
+      ${v.fige ? `<span class="seg"><button data-a="vue" data-o="prevu" aria-pressed="${S.vue === 'prevu'}">Prévu</button><button data-a="vue" data-o="reel" aria-pressed="${S.vue === 'reel'}">Réel</button></span>
+        <span class="vide" style="font-size:13px">Prévisionnel figé le ${esc(v.fige.le || '')}</span>` : `<button data-a="figer">Figer le prévisionnel</button>`}
+      <button data-a="modif-voyage">Modifier le voyage</button>
+      <button data-a="exporter">Exporter</button></div>`;
+  if (S.onglet === 'itin') { majListe(L); majCarte(L); majEncarts(L); } else if (S.onglet === 'carnet') majCarnet(); else majBilan();
+}
+
+function majListe(L) {
+  const v = S.voyages.get(S.cur), lecture = S.vue === 'prevu';
+  const fige = new Map((v.fige?.etapes || []).map(e => [e.id, e]));
+  let i = 0;
+  $('#book').innerHTML = `<div class="bt"><b>Carnet d'étapes${lecture ? ' · prévisionnel' : ''}</b>${lecture ? '' : '<span class="rangee"><button data-a="regions">Régions</button><button data-a="encarts">Encarts</button><button class="pri" data-a="etape">+ Étape</button></span>'}</div>
+  ${L.length ? '' : '<p class="vide" style="padding:0 14px 14px">Aucune étape. Ajoutez la première, puis placez-la sur la carte.</p>'}
+  <ol>${L.map((e, k) => {
+    const n = e.transit ? '–' : (e.statut === 'annule' ? '×' : ++i);
+    const f = fige.get(e.id);
+    let ecart = '';
+    if (!lecture && v.fige) {
+      if (!f) ecart = '<span class="badge b-imprevu">imprévue</span>';
+      else { const d = []; if (f.nom !== e.nom) d.push('lieu : ' + esc(f.nom)); if ((f.nuits || 0) !== (e.nuits || 0)) d.push(pl(f.nuits || 0, 'nuit')); if (d.length) ecart = `<div class="ecart">Prévu : ${d.join(', ')}</div>`; }
+    }
+    const st = !lecture && e.statut && e.statut !== 'prevu' ? `<span class="badge b-${esc(e.statut)}">${esc(STATUTS_E[e.statut] || '')}</span>` : '';
+    return `<li class="et ${e.transit ? 'transit' : ''} ${e.statut === 'annule' ? 'annule' : ''} ${S.sel === e.id ? 'on' : ''}" ${e.transit ? '' : `data-k="${esc(e.id)}"`} tabindex="0">
+      <span class="num">${n}</span>
+      <div><div class="row"><b>${esc(e.nom)}</b><span class="n">${e.nuits ? esc(pl(e.nuits, 'nuit')) : ''}</span></div>
+        <div class="row"><span class="dates">${esc(e.dates)}${e.arrivee ? ' · ' + esc(MODES[e.arrivee]) : ''}</span>${st}</div>
+        ${e.quoi ? `<div class="what">${esc(e.quoi)}</div>` : ''}${ecart}${!e.transit && !isFinite(e.lat) ? '<div class="ecart">Pas encore placée sur la carte</div>' : ''}</div>
+      ${lecture ? '<span></span>' : `<div class="ops"><button data-a="etape" data-id="${esc(e.id)}" aria-label="Modifier">Modifier</button>
+        <button data-a="monter" data-id="${esc(e.id)}" ${k === 0 ? 'disabled' : ''} aria-label="Monter">↑</button>
+        <button data-a="descendre" data-id="${esc(e.id)}" ${k === L.length - 1 ? 'disabled' : ''} aria-label="Descendre">↓</button></div>`}
+    </li>`; }).join('')}</ol>`;
+}
+
+/* ---------- carte ---------- */
+async function creerCarte() {
+  zones = null; minis.forEach(x => x.remove()); minis = []; sigEnc = '';
+  carte = LF.map('carte', { zoomSnap: .25, scrollWheelZoom: false, center: [20, 0], zoom: 2 });
+  carte.attributionControl.setPrefix('').addAttribution('Côtes : Natural Earth');
+  couches = LF.layerGroup().addTo(carte);
+  carte.on('click', ev => { if (placer) finirPlacement(ev.latlng); });
+  const c = carte;
+  try {
+    if (!terres) { const r = await fetch('terres.json'); const t = await r.json(); terres = topojson.feature(t, t.objects.land); }
+    if (c !== carte) return;
+    LF.geoJSON(terres, { interactive: false, style: { color: col('--coast'), weight: .8, fillColor: col('--land'), fillOpacity: 1 } }).addTo(carte).bringToBack();
+  } catch (e) { /* carte sans côtes */ }
+  majCarte(liste(), true); majEncarts(liste());
+}
+function arc(a, b) {
+  const [y1, x1] = a, [y2, x2] = b, cx = (x1 + x2) / 2 - (y2 - y1) * .2, cy = (y1 + y2) / 2 + (x2 - x1) * .2, p = [];
+  for (let t = 0; t <= 1.0001; t += .05) p.push([(1 - t) ** 2 * y1 + 2 * (1 - t) * t * cy + t * t * y2, (1 - t) ** 2 * x1 + 2 * (1 - t) * t * cx + t * t * x2]);
+  return p;
+}
+let cadre = '';
+function fleche(layer, mode, couleur) {
+  const p = layer._path, svg = p?.ownerSVGElement; if (!svg) return;
+  const id = 'ar-' + mode;
+  if (!svg.querySelector('#' + id)) {
+    let defs = svg.querySelector('defs'); if (!defs) { defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs'); svg.prepend(defs); }
+    const mk = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
+    [['id', id], ['viewBox', '0 0 10 10'], ['refX', '17'], ['refY', '5'], ['markerUnits', 'userSpaceOnUse'], ['markerWidth', '12'], ['markerHeight', '12'], ['orient', 'auto-start-reverse']].forEach(([k, v]) => mk.setAttribute(k, v));
+    const tri = document.createElementNS('http://www.w3.org/2000/svg', 'path'); tri.setAttribute('d', 'M0 1L9 5L0 9z'); tri.setAttribute('fill', couleur);
+    mk.append(tri); defs.append(mk);
+  }
+  p.setAttribute('marker-end', `url(#${id})`);
+}
+function traces(groupe, liste, st) {
+  liste.forEach((e, k) => {
+    if (!k) return;
+    const mode = st[e.arrivee] ? e.arrivee : 'terre', a = [liste[k - 1].lat, liste[k - 1].lon], b = [e.lat, e.lon];
+    const l = LF.polyline(mode === 'vol' ? arc(a, b) : [a, b], { interactive: false, ...st[mode] }).addTo(groupe);
+    fleche(l, mode, st[mode].color);
+  });
+}
+const nomCourt = n => String(n || '').replace(/\s*\(.*\)/, '');
+function regrouper(lieux, nums) {
+  const g = new Map();
+  lieux.forEach(e => {
+    const k = e.lat.toFixed(3) + ',' + e.lon.toFixed(3);
+    if (!g.has(k)) g.set(k, { e, ids: [], nums: [], nuits: [], etiquette: '', annule: true });
+    const x = g.get(k); x.ids.push(e.id);
+    if (e.statut !== 'annule') { x.annule = false; if (nums[e.id]) x.nums.push(nums[e.id]); x.nuits.push(e.nuits || 0); }
+    if (e.etiquette && !x.etiquette) x.etiquette = e.etiquette;
+  });
+  return [...g.values()].map(x => ({ ...x, texte: (x.nums.length ? x.nums.join(' · ') + ' ' : '') + nomCourt(x.e.nom) + (x.nuits.some(n => n > 0) ? ' · ' + x.nuits.join(' + ') + ' n' : '') }));
+}
+function majCarte(L, forcer) {
+  if (!carte || !couches) return;
+  couches.clearLayers(); pts = {};
+  const lieux = L.filter(e => !e.transit && isFinite(e.lat) && isFinite(e.lon));
+  const actifs = lieux.filter(e => e.statut !== 'annule');
+  const st = { terre: { color: col('--terre'), weight: 2.6 }, bateau: { color: col('--bateau'), weight: 2.6, dashArray: '2 7', lineCap: 'round' }, vol: { color: col('--vol'), weight: 2, dashArray: '9 7' } };
+  traces(couches, actifs, st);
+  const fg = col('--fg'), paper = col('--paper'), muted = col('--muted');
+  regrouper(lieux, numeros(L)).forEach(x => {
+    const m = LF.circleMarker([x.e.lat, x.e.lon], { radius: 6, color: x.annule ? muted : fg, weight: 2, fillColor: x.annule ? paper : fg, fillOpacity: 1, dashArray: x.annule ? '2 3' : null }).addTo(couches);
+    const g = x.etiquette === 'gauche';
+    m.bindTooltip(x.texte, { permanent: true, direction: g ? 'left' : 'right', offset: [g ? -9 : 9, 0], className: 'lbl' + (x.etiquette === 'aucune' ? ' cache' : '') });
+    const ids = x.ids;
+    m.on('mouseover', () => allumer(ids, true)).on('mouseout', () => allumer(ids, false)).on('click', () => { if (!placer) selection(ids[0]); });
+    pts[x.ids[0]] = { m, ids, annule: x.annule };
+  });
+  (S.voyages.get(S.cur)?.regions || []).forEach(r => { if (isFinite(r.lat) && isFinite(r.lon) && r.nom) LF.marker([r.lat, r.lon], { interactive: false, keyboard: false, icon: LF.divIcon({ className: '', html: `<span class="zone">${esc(r.nom)}</span>`, iconSize: null, iconAnchor: [0, 10] }) }).addTo(couches); });
+  const sig = S.cur + ':' + lieux.length;
+  if ((forcer || sig !== cadre) && lieux.length) { cadre = sig; carte.fitBounds(LF.latLngBounds(lieux.map(e => [e.lat, e.lon])), { padding: [30, 30], maxZoom: 9 }); }
+}
+function numeros(L) { const m = {}; let i = 0; L.forEach(e => { if (!e.transit && e.statut !== 'annule') m[e.id] = ++i; }); return m; }
+function membres(L, enc) {
+  let a = L.findIndex(e => e.id === enc.de), b = L.findIndex(e => e.id === enc.a);
+  if (a < 0 || b < 0) return [];
+  if (a > b) [a, b] = [b, a];
+  return L.slice(a, b + 1).filter(e => !e.transit && e.statut !== 'annule' && isFinite(e.lat) && isFinite(e.lon));
+}
+let minis = [], sigEnc = '', zones = null;
+function majEncarts(L) {
+  const box = $('#encarts'); if (!box || !carte) return;
+  const v = S.voyages.get(S.cur), encs = v.encarts || [];
+  $('#gauche')?.classList.toggle('colle', !encs.length);
+  const nums = numeros(L);
+  const sig = JSON.stringify([encs, L.map(e => [e.id, e.nom, e.lat, e.lon, e.statut, e.arrivee, e.etiquette, e.transit, e.nuits])]);
+  if (zones) zones.clearLayers(); else zones = LF.layerGroup().addTo(carte);
+  encs.forEach(enc => {
+    const m = membres(L, enc); if (!m.length) return;
+    const bb = LF.latLngBounds(m.map(e => [e.lat, e.lon])).pad(.35), c0 = bb.getCenter(), dy = Math.max(bb.getNorth() - bb.getSouth(), .5) / 2, dx = Math.max(bb.getEast() - bb.getWest(), .5) / 2;
+    const r = LF.rectangle([[c0.lat - dy, c0.lng - dx], [c0.lat + dy, c0.lng + dx]], { color: col('--muted'), weight: 1.2, dashArray: '4 4', fill: false }).addTo(zones);
+    r.bindTooltip(enc.titre || 'Encart', { direction: 'top' });
+    r.on('click', () => { const c = document.getElementById('enc-' + enc.id); if (c) { c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); c.classList.add('on'); setTimeout(() => c.classList.remove('on'), 1500); } });
+  });
+  if (sig === sigEnc && box.childElementCount === encs.length) return;
+  sigEnc = sig;
+  minis.forEach(x => x.remove()); minis = [];
+  box.innerHTML = encs.map(enc => `<div class="encart" id="enc-${esc(enc.id)}"><div class="et-t">${esc(enc.titre || 'Encart')}<span>${esc(membres(L, enc).map(e => nums[e.id]).filter(Boolean).join(' · '))}</span></div><div class="mini" role="img" aria-label="${esc(enc.titre || 'Encart')}"></div></div>`).join('');
+  const st = { terre: { color: col('--terre'), weight: 2.6 }, bateau: { color: col('--bateau'), weight: 2.6, dashArray: '2 7', lineCap: 'round' }, vol: { color: col('--vol'), weight: 2, dashArray: '9 7' } };
+  encs.forEach((enc, k) => {
+    const m = membres(L, enc), el = box.children[k]?.querySelector('.mini'); if (!el) return;
+    if (!m.length) { el.innerHTML = '<p class="vide" style="padding:14px">Aucune étape placée dans ce groupe.</p>'; return; }
+    const mm = LF.map(el, { zoomControl: false, attributionControl: false, scrollWheelZoom: false, zoomSnap: .25 });
+    mm.fitBounds(LF.latLngBounds(m.map(e => [e.lat, e.lon])), { padding: [36, 36], maxZoom: 13 });
+    if (terres) LF.geoJSON(terres, { interactive: false, style: { color: col('--coast'), weight: .8, fillColor: col('--land'), fillOpacity: 1 } }).addTo(mm);
+    const grp = LF.layerGroup().addTo(mm); traces(grp, m, st);
+    regrouper(m, nums).forEach(x => {
+      const mk = LF.marker([x.e.lat, x.e.lon], { icon: LF.divIcon({ className: '', html: `<span class="nb">${esc(x.nums.join('·'))}</span>`, iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(mm);
+      mk.bindTooltip(nomCourt(x.e.nom) + (x.nuits.some(n => n > 0) ? ' · ' + x.nuits.join(' + ') + ' n' : ''), { permanent: true, direction: 'right', offset: [12, 0], className: 'lbl' });
+      mk.on('click', () => selection(x.ids[0]));
+    });
+    minis.push(mm);
+  });
+}
+function dlgEncarts(liste) {
+  const v = S.voyages.get(S.cur);
+  const lieux = S.etapes.filter(e => !e.transit);
+  liste = liste || (v.encarts || []).map(x => ({ ...x }));
+  const opts = sel => lieux.map(e => `<option value="${esc(e.id)}" ${e.id === sel ? 'selected' : ''}>${esc(e.nom)}</option>`).join('');
+  ouvrir(`<h3>Encarts</h3>
+    <p style="margin:0;font-size:14px;color:var(--muted)">Un encart zoome sur un groupe d'étapes consécutives, sous la carte principale.</p>
+    <div class="lignes-encart">${liste.map((x, k) => `<fieldset><label>Titre<input name="t${k}" value="${esc(x.titre || '')}" placeholder="Ex. Cordillère"></label>
+      <div class="cols"><label>De<select name="d${k}">${opts(x.de)}</select></label><label>À<select name="a${k}">${opts(x.a)}</select></label></div>
+      <div class="btns" style="justify-content:flex-start"><button value="suppr-${k}" class="danger" formnovalidate>Retirer cet encart</button></div></fieldset>`).join('') || '<p class="vide">Aucun encart.</p>'}</div>
+    <div class="btns"><button value="ajout" class="gauche" formnovalidate ${lieux.length ? '' : 'disabled'}>+ Encart</button><button value="annuler" formnovalidate>Annuler</button><button value="ok" class="pri">Enregistrer</button></div>`,
+  async (b, f) => {
+    const lu = liste.map((x, k) => ({ id: x.id, titre: (f.get('t' + k) || '').trim(), de: f.get('d' + k), a: f.get('a' + k) }));
+    if (b === 'ajout') { lu.push({ id: rid(), titre: '', de: lieux[0]?.id, a: lieux[Math.min(2, lieux.length - 1)]?.id }); dlgEncarts(lu); return false; }
+    if (b && b.startsWith('suppr-')) { lu.splice(Number(b.slice(6)), 1); dlgEncarts(lu); return false; }
+    await ecrire(() => refV(v.id).update({ encarts: lu.map(x => ({ ...x, titre: x.titre || 'Encart' })) }), 'Encarts enregistrés');
+  });
+}
+function marqueur(id) { return Object.values(pts).find(p => p.ids.includes(id)); }
+function allumer(ids, on) {
+  const p = marqueur(ids[0]);
+  if (p) { p.m.setStyle(on ? { fillColor: col('--accent'), color: col('--accent'), radius: 9 } : p.annule ? { fillColor: col('--paper'), color: col('--muted'), radius: 6 } : { fillColor: col('--fg'), color: col('--fg'), radius: 6 }); p.m.getTooltip()?.getElement()?.classList.toggle('on', on); }
+  document.querySelectorAll('li.et[data-k]').forEach(li => { if ((p ? p.ids : ids).includes(li.dataset.k)) li.classList.toggle('on', on || S.sel === li.dataset.k); });
+}
+function selection(id) {
+  S.sel = id;
+  document.querySelectorAll('li.et').forEach(li => li.classList.toggle('on', li.dataset.k === id));
+  const p = marqueur(id);
+  if (p && carte) carte.flyTo(p.m.getLatLng(), Math.max(carte.getZoom(), 8), { duration: .6 });
+  document.querySelector(`li.et[data-k="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' });
+}
+
+/* ---------- carnet ---------- */
+const JOURS = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
+const libJour = d => `${JOURS[d.getUTCDay()]} ${jm(d)}`;
+function cartesCarnet(v) {   // une carte par étape ou transit, avec ses champs datés
+  const L = calcul(S.etapes, v.depart).filter(e => e.statut !== 'annule');
+  return L.map((e, k) => {
+    const n = e.nuits || 0, suiv = L[k + 1], champs = [];
+    for (let i = 0; i < n; i++) {
+      const d = v.depart ? jour(v.depart, e.j0 + i) : null;
+      champs.push({ cle: 'j' + i, lib: (d ? libJour(d) : 'Jour ' + (i + 1)) + (i === 0 && k > 0 && !e.transit ? ' · arrivée' : ''), val: (e.jours || [])[i] || '' });
+    }
+    (e.jours || []).forEach((t, i) => { if (i >= n && t) champs.push({ cle: 'j' + i, lib: 'Jour ' + (i + 1) + ' (hors dates actuelles)', val: t }); });
+    if (!e.transit && n > 0) {
+      const d = v.depart ? jour(v.depart, e.j0 + n) : null;
+      champs.push({ cle: 'd', lib: (d ? libJour(d) : 'Jour du départ') + (suiv ? ' · départ vers ' + nomCourt(suiv.nom) : ' · départ, fin du voyage'), val: e.depart || '' });
+    }
+    return { e, champs };
+  });
+}
+function majCarnet() {
+  const box = $('#carnet'); if (!box) return;
+  const v = S.voyages.get(S.cur), cartes = cartesCarnet(v);
+  const para = t => String(t).split(/\n{2,}/).filter(Boolean).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+  if (S.lecture) {
+    box.innerHTML = `<div class="rangee" style="margin-bottom:16px"><button data-a="lecture">Revenir à la saisie</button></div>
+    <div class="lecture">${cartes.map(({ e, champs }) => {
+      const pleins = champs.filter(c => c.val.trim());
+      return `<article><h3>${esc(e.nom)}</h3><div class="dates">${esc(e.dates)} · ${esc(pl(e.nuits || 0, 'nuit'))}</div>
+        ${e.hebergement ? `<p class="heb"><b>Hébergement</b> · ${esc(e.hebergement)}</p>` : ''}
+        ${pleins.map(c => `<div class="jl"><div class="dates">${esc(c.lib)}</div>${para(c.val)}</div>`).join('') || (e.hebergement ? '' : '<p class="what">Rien de noté.</p>')}</article>`; }).join('') || '<p class="vide">Le carnet est vide.</p>'}</div>`;
+    return;
+  }
+  box.innerHTML = `<div class="rangee" style="margin-bottom:16px"><button class="pri" data-a="lecture">Vue lecture</button>
+    <span class="vide" style="font-size:13px">Hébergement et activités par jour. Chaque champ s'enregistre quand vous le quittez.</span></div>
+  ${cartes.map(({ e, champs }) => `<div class="jour ${e.transit ? 'tr' : ''}"><div class="row"><h3>${esc(e.nom)}</h3><span class="dates">${esc(e.dates)} · ${esc(pl(e.nuits || 0, 'nuit'))}</span></div>
+    <label>Hébergement<textarea rows="2" data-e="${esc(e.id)}" data-k="h" placeholder="${e.transit ? 'Ex. bus de nuit, couchette' : 'Nom, adresse, impressions'}">${esc(e.hebergement || '')}</textarea></label>
+    <div class="jours">${champs.map(c => `<label>${esc(c.lib)}<textarea rows="2" data-e="${esc(e.id)}" data-k="${c.cle}" placeholder="Activités du jour">${esc(c.val)}</textarea></label>`).join('')}</div></div>`).join('') || '<p class="vide">Ajoutez des étapes dans l\'onglet Itinéraire.</p>'}`;
+}
+
+/* ---------- bilan ---------- */
+function dist(a, b) { const r = Math.PI / 180, dl = (b.lat - a.lat) * r, dg = (b.lon - a.lon) * r; const h = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dg / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); }
+function mesures(etapes) {
+  const v = etapes.filter(e => e.statut !== 'annule'), l = v.filter(e => !e.transit), pp = l.filter(e => isFinite(e.lat) && isFinite(e.lon));
+  const km = { terre: 0, bateau: 0, vol: 0 }, nb = { terre: 0, bateau: 0, vol: 0 };
+  pp.forEach((e, k) => { if (!k) return; const m = km[e.arrivee] !== undefined ? e.arrivee : 'terre'; km[m] += dist(pp[k - 1], e); nb[m]++; });
+  return { nuits: v.reduce((s, e) => s + (e.nuits || 0), 0), etapes: l.length, km, nb, total: km.terre + km.bateau + km.vol, transits: v.filter(e => e.transit).length };
+}
+const fmt = n => Math.round(n).toLocaleString('fr-FR');
+function majBilan() {
+  const box = $('#bilan'); if (!box) return;
+  const v = S.voyages.get(S.cur), R = mesures(S.etapes), P = v.fige ? mesures(v.fige.etapes) : null;
+  const modes = [['terre', 'Route', '--terre'], ['bateau', 'Bateau', '--bateau'], ['vol', 'Avion', '--vol']];
+  const max = Math.max(1, ...modes.map(m => R.km[m[0]]));
+  const fige = new Map((v.fige?.etapes || []).map(e => [e.id, e]));
+  const cpt = k => S.etapes.filter(e => e.statut === k).length;
+  const imprevues = v.fige ? S.etapes.filter(e => !fige.has(e.id)) : [];
+  const ecarts = [];
+  if (v.fige) {
+    S.etapes.forEach(e => { const f = fige.get(e.id); if (!f) ecarts.push(['Imprévue', e.nom, pl(e.nuits || 0, 'nuit')]); else if (e.statut === 'annule') ecarts.push(['Annulée', e.nom, pl(f.nuits || 0, 'nuit') + ' prévues']); else { const d = []; if (f.nom !== e.nom) d.push(`${f.nom} → ${e.nom}`); if ((f.nuits || 0) !== (e.nuits || 0)) d.push(`${f.nuits || 0} → ${pl(e.nuits || 0, 'nuit')}`); if (f.arrivee !== (e.arrivee || '')) d.push(`arrivée ${MODES[f.arrivee || ''] || '—'} → ${MODES[e.arrivee || ''] || '—'}`); if (d.length) ecarts.push(['Modifiée', e.nom, d.join(', ')]); } });
+    const ids = new Set(S.etapes.map(e => e.id));
+    v.fige.etapes.forEach(f => { if (!ids.has(f.id)) ecarts.push(['Supprimée', f.nom, pl(f.nuits || 0, 'nuit') + ' prévues']); });
+  }
+  const ligne = (lib, a, b, u = '') => `<tr><td>${lib}</td><td>${fmt(a)}${u}</td><td>${fmt(b)}${u}</td><td class="${b !== a ? 'diff' : ''}">${b === a ? '=' : (typeof a === 'number' ? (b > a ? '+' : '') + fmt(b - a) + u : '≠')}</td></tr>`;
+  box.innerHTML = `
+  <div class="kpis"><div><b>${R.nuits}</b><span>nuits</span></div><div><b>${R.etapes}</b><span>étapes</span></div><div><b>${fmt(R.total)}</b><span>km à vol d'oiseau</span></div><div><b>${R.nb.vol + R.nb.bateau + R.nb.terre}</b><span>trajets</span></div></div>
+  <h2>Distance par mode de transport</h2>
+  <div class="barres">${modes.map(([k, lib, c]) => `<div class="barre"><span>${lib}</span><div><i style="width:${(R.km[k] / max * 100).toFixed(1)}%;background:var(${c})"></i></div><b>${fmt(R.km[k])} km · ${pl(R.nb[k], 'trajet')}</b></div>`).join('')}</div>
+  <p class="vide" style="font-size:13px">Distances en ligne droite entre étapes placées sur la carte, hors étapes annulées.</p>
+  <h2>Prévu et réel</h2>
+  ${P ? `<div class="scroll"><table class="cmp"><thead><tr><th></th><th>Prévu (${esc(v.fige.le || '')})</th><th>Réel</th><th>Écart</th></tr></thead><tbody>
+    ${ligne('Nuits', P.nuits, R.nuits)}${ligne('Étapes', P.etapes, R.etapes)}${ligne('Distance', Math.round(P.total), Math.round(R.total), ' km')}${ligne('Vols', P.nb.vol, R.nb.vol)}${ligne('Trajets en bateau', P.nb.bateau, R.nb.bateau)}</tbody></table></div>
+    <div class="stats" style="margin:12px 0">${[[cpt('fait'), 'faite'], [cpt('modifie'), 'modifiée'], [cpt('annule'), 'annulée'], [imprevues.length, 'imprévue'], [S.etapes.filter(e => (e.statut || 'prevu') === 'prevu').length, 'encore prévue']].map(([n, w]) => `<span><b>${n}</b> ${w.replace(/(e)$/, n > 1 ? 'es' : 'e').replace('encore prévue', n > 1 ? 'encore prévues' : 'encore prévue')}</span>`).join('')}</div>
+    ${ecarts.length ? `<h2>Écarts étape par étape</h2><ol class="ecarts">${ecarts.map(([t, n, d]) => `<li><span class="badge b-${t === 'Imprévue' ? 'imprevu' : t === 'Modifiée' ? 'modifie' : 'annule'}">${t}</span> <b>${esc(n)}</b> <span class="what">${esc(d)}</span></li>`).join('')}</ol>` : '<p class="vide">Aucun écart avec le prévisionnel pour l\'instant.</p>'}`
+  : `<p class="vide">Figez le prévisionnel (en haut de page) pour suivre ici les écarts avec le réel.</p>`}`;
+}
+
+/* ---------- données ---------- */
+const refV = id => db.doc('voyages/' + id), refE = (v, e) => db.doc('voyages/' + v + '/etapes/' + e), refI = id => db.doc('idees/' + id);
+async function ecrire(fn, ok) { try { await fn(); if (ok) toast(ok); } catch (e) { toast(e?.code === 'quota_exceeded' ? 'Stockage plein : supprimez des voyages.' : 'Enregistrement impossible : ' + (e?.message || 'erreur')); throw e; } }
+
+function ecouterEtapes(id) {
+  S.etapes = [];
+  unsubEtapes = db.collection('voyages/' + id + '/etapes').orderBy('ordre').onSnapshot(s => {
+    S.etapes = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (S.cur === id) { if (occupe()) enAttente = true; else majVoyage(); }
+  }, e => toast('Étapes inaccessibles : ' + e.message));
+}
+
+async function demarrer() {
+  db = await claude.use('db');
+  if (!db) { etat.textContent = 'Stockage local inaccessible.'; app.innerHTML = '<p class="vide">Les données ne sont pas accessibles dans cette vue.</p>'; return; }
+  const t = setTimeout(() => { etat.textContent = 'Données pas encore joignables…'; }, 10000);
+  db.collection('voyages').onSnapshot(s => {
+    S.voyages = new Map(s.docs.map(d => [d.id, { id: d.id, ...d.data() }]));
+    if (!s.metadata.fromCache) { S.charge.v = true; clearTimeout(t); etat.textContent = ''; }
+    if (S.cur && app.dataset.vue?.startsWith(S.cur)) { if (!occupe()) majVoyage(); } else rendre();
+  }, e => { clearTimeout(t); etat.textContent = 'Erreur de données : ' + e.message; });
+  db.collection('idees').onSnapshot(s => {
+    S.idees = new Map(s.docs.map(d => [d.id, { id: d.id, ...d.data() }]));
+    S.charge.i = true;
+    if (!S.cur) rendre();
+  }, () => {});
+  claude.use('sample').then(f => { sample = f; });
+  claude.use('downloads').then(d => { downloads = d; if (!S.cur) rendre(); });
+  claude.use('desktop').then(async d => {
+    try {
+      const s = await d?.install?.state?.(); const b = $('#installer');
+      if (s === 'available' && !d.fs) { b.hidden = false; b.onclick = () => d.install.request().catch(() => {}); }
+      else if (s === 'installed' && d.install.open && !d.fs) { b.textContent = 'Ouvrir l\'app de bureau'; b.hidden = false; b.onclick = () => d.install.open(); }
+    } catch (e) {}
+  });
+}
+
+/* ---------- dialogues ---------- */
+const dlg = $('#dlg'), dlgf = $('#dlgf');
+function ouvrir(html, onSubmit) {
+  dlgf.innerHTML = html;
+  dlgf.onsubmit = async ev => {
+    const b = ev.submitter?.value;
+    if (b === 'annuler') return;
+    ev.preventDefault();
+    try { if (await onSubmit(b, new FormData(dlgf)) !== false) dlg.close(); } catch (e) {}
+  };
+  if (!dlg.open) dlg.showModal();
+}
+function confirmer(msg, libelle = 'Supprimer') {
+  return new Promise(res => {
+    dlgf.innerHTML = `<h3>Confirmer</h3><p>${esc(msg)}</p><div class="btns"><button value="non">Annuler</button><button value="oui" class="pri">${esc(libelle)}</button></div>`;
+    dlgf.onsubmit = ev => { ev.preventDefault(); dlg.close(); res(ev.submitter?.value === 'oui'); };
+    dlg.showModal();
+  });
+}
+
+function dlgVoyage(v, idee) {
+  const n = !v; v = v || { titre: idee?.nom || '', statut: 'en préparation', depart: '' };
+  ouvrir(`<h3>${n ? 'Nouveau voyage' : 'Modifier le voyage'}</h3>
+    <label>Titre<input name="titre" required value="${esc(v.titre)}"></label>
+    <label>Sous-titre<input name="sousTitre" value="${esc(v.sousTitre || '')}" placeholder="Le parcours en une phrase"></label>
+    <div class="cols"><label>Date de départ<input type="date" name="depart" value="${esc(v.depart || '')}"></label>
+    <label>Statut<select name="statut">${STATUTS_V.map(s => `<option ${s === v.statut ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
+    <div class="btns">${n ? '' : '<button value="suppr" class="danger gauche" formnovalidate>Supprimer le voyage</button>'}<button value="annuler" formnovalidate>Annuler</button><button value="ok" class="pri">Enregistrer</button></div>`,
+  async (b, f) => {
+    if (b === 'suppr') { dlg.close(); return supprimerVoyage(v.id), false; }
+    const d = { titre: f.get('titre').trim(), sousTitre: f.get('sousTitre').trim(), depart: f.get('depart'), statut: f.get('statut'), maj: Date.now() };
+    if (n) {
+      const id = rid();
+      await ecrire(() => refV(id).set({ ...d, fige: null, cree: Date.now() }));
+      if (idee) await ecrire(() => refI(idee.id).update({ voyageId: id }));
+      location.hash = 'v-' + id;
+    } else await ecrire(() => refV(v.id).update(d), 'Voyage enregistré');
+  });
+}
+async function supprimerVoyage(id) {
+  const v = S.voyages.get(id);
+  if (!await confirmer(`Supprimer « ${v.titre} », ses étapes et son carnet ?`)) return;
+  try {
+    const s = await db.collection('voyages/' + id + '/etapes').get();
+    for (const d of s.docs) await refE(id, d.id).delete();
+    await refV(id).delete();
+    for (const i of S.idees.values()) if (i.voyageId === id) await refI(i.id).update({ voyageId: null });
+    location.hash = ''; toast('Voyage supprimé');
+  } catch (e) { toast('Suppression incomplète : ' + (e?.message || 'erreur')); }
+}
+
+let brouillon = null;
+function dlgEtape(e) {
+  const n = !e?.id; e = e || { nom: '', nuits: 1, arrivee: 'terre', statut: 'prevu', transit: false };
+  const v = S.voyages.get(S.cur);
+  const calc = !n && calcul(S.etapes, v.depart).find(x => x.id === e.id);
+  ouvrir(`<h3>${n ? 'Nouvelle étape' : 'Modifier l\'étape'}</h3>
+    <label>Nom<input name="nom" required value="${esc(e.nom)}" placeholder="Ville, île, nuit en bus…"></label>
+    <label class="chk"><input type="checkbox" name="transit" ${e.transit ? 'checked' : ''}> Transit de nuit (bus, train, bateau de nuit) : pas de point sur la carte</label>
+    <div class="cols3"><label>Latitude<input name="lat" inputmode="decimal" value="${isFinite(e.lat) ? e.lat : ''}"></label>
+      <label>Longitude<input name="lon" inputmode="decimal" value="${isFinite(e.lon) ? e.lon : ''}"></label>
+      <label>&nbsp;<button value="placer" formnovalidate>Placer sur la carte</button></label></div>
+    ${sample ? `<div class="rangee"><button value="trouver" formnovalidate>Trouver les coordonnées</button><span id="geo" class="vide" style="font-size:14px"></span></div>` : ''}
+    <div class="cols3"><label>Nuits<input type="number" name="nuits" min="0" max="90" value="${e.nuits ?? 1}"></label>
+      <label>Arrivée par<select name="arrivee">${Object.entries(MODES).map(([k, l]) => `<option value="${k}" ${k === (e.arrivee || '') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label>Statut<select name="statut">${Object.entries(STATUTS_E).map(([k, l]) => `<option value="${k}" ${k === (e.statut || 'prevu') ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    ${calc ? `<p class="vide" style="margin:0;font-size:14px">Dates calculées : <b>${esc(calc.dates)}</b></p>` : ''}
+    <label>Ce qu'on y fait<textarea name="quoi">${esc(e.quoi || '')}</textarea></label>
+    <label>Nom sur la carte<select name="etiquette"><option value="">À droite</option><option value="gauche" ${e.etiquette === 'gauche' ? 'selected' : ''}>À gauche</option><option value="aucune" ${e.etiquette === 'aucune' ? 'selected' : ''}>Masqué</option></select></label>
+    <div class="btns">${n ? '' : '<button value="suppr" class="danger gauche" formnovalidate>Supprimer</button>'}<button value="annuler" formnovalidate>Annuler</button><button value="ok" class="pri">Enregistrer</button></div>`,
+  async (b, f) => {
+    const num = x => { const s = String(x ?? '').trim().replace(',', '.'); return s === '' ? null : Number(s); };
+    const d = { nom: (f.get('nom') || '').trim(), transit: f.get('transit') === 'on', lat: num(f.get('lat')), lon: num(f.get('lon')), nuits: Math.max(0, parseInt(f.get('nuits')) || 0), arrivee: f.get('arrivee'), statut: f.get('statut'), quoi: (f.get('quoi') || '').trim(), etiquette: f.get('etiquette') };
+    if (b === 'placer') { brouillon = { ...e, ...d }; dlg.close(); debutPlacement(brouillon.nom, ll => { if (ll) { brouillon.lat = +ll.lat.toFixed(5); brouillon.lon = +ll.lng.toFixed(5); } const x = brouillon; brouillon = null; dlgEtape(x); }); return false; }
+    if (b === 'trouver') { trouver(d.nom); return false; }
+    if (b === 'suppr') {
+      dlg.close();
+      if (await confirmer(`Supprimer l'étape « ${e.nom} » ?`)) await ecrire(() => refE(S.cur, e.id).delete(), 'Étape supprimée');
+      return false;
+    }
+    if (!d.nom) return false;
+    if ((d.lat != null && !(Math.abs(d.lat) <= 90)) || (d.lon != null && !(Math.abs(d.lon) <= 180))) { toast('Coordonnées invalides'); return false; }
+    if (n) {
+      const id = rid(), ordre = S.etapes.length ? Math.max(...S.etapes.map(x => x.ordre || 0)) + 1 : 1;
+      await ecrire(() => refE(S.cur, id).set({ ...d, ordre, hebergement: '', jours: [], depart: '', cree: Date.now() }), 'Étape ajoutée');
+    } else await ecrire(() => refE(S.cur, e.id).update(d), 'Étape enregistrée');
+  });
+}
+let geoEnCours = false;
+async function trouver(nom) {
+  const out = $('#geo'), btn = dlgf.querySelector('button[value=trouver]');
+  if (!nom) { out.textContent = 'Saisissez d\'abord le nom.'; return; }
+  if (geoEnCours || !sample) return;
+  geoEnCours = true; btn.disabled = true; out.textContent = 'Recherche…';
+  const v = S.voyages.get(S.cur);
+    try {
+    const pp = S.etapes.filter(e => !e.transit && isFinite(e.lat) && isFinite(e.lon));
+    let vb = '';
+    if (pp.length) { const la = pp.map(e => e.lat), lo = pp.map(e => e.lon), m = 3; vb = [Math.min(...lo) - m, Math.max(...la) + m, Math.max(...lo) + m, Math.min(...la) - m].join(','); }
+    const r = await sample.chercher(nom, vb);
+    const lat = Number(r?.lat), lon = Number(r?.lon);
+    if (r?.lat == null || !isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) { out.textContent = 'Lieu introuvable : précisez le nom (ville, île, pays) ou placez-le sur la carte.'; return; }
+    if (!dlg.open) return;
+    dlgf.querySelector('[name=lat]').value = +lat.toFixed(5); dlgf.querySelector('[name=lon]').value = +lon.toFixed(5);
+    out.textContent = `Trouvé : ${String(r.lieu || nom).slice(0, 120)} (certitude ${String(r.certitude || '?')}). Vérifiez sur la carte après enregistrement.`;
+  } catch (e) {
+    out.textContent = e?.code === 'rate_limited' ? 'Trop de demandes : réessayez dans un moment.' : e?.code === 'cancelled' ? '' : 'Recherche impossible : vérifiez la connexion.';
+    if (e?.code === 'not_granted' || e?.code === 'sampling_disabled') { sample = null; btn.remove(); }
+  } finally { geoEnCours = false; if (btn.isConnected) btn.disabled = false; }
+}
+function debutPlacement(nom, fin) {
+  if (!carte) return;
+  placer = fin; $('#mapbox').classList.add('placer');
+  $('#bandeau').innerHTML = `<div class="bandeau"><span>Cliquez sur la carte pour placer « ${esc(nom || 'l\'élément')} »</span><button data-a="annuler-placement">Annuler</button></div>`;
+  $('#mapbox').scrollIntoView({ block: 'nearest' });
+}
+function finirPlacement(ll) {
+  const f = placer; placer = null; $('#mapbox')?.classList.remove('placer'); const bd = $('#bandeau'); if (bd) bd.innerHTML = '';
+  if (typeof f === 'function') f(ll);
+}
+function dlgRegions(liste) {
+  const v = S.voyages.get(S.cur);
+  liste = liste || (v.regions || []).map(x => ({ ...x }));
+  ouvrir(`<h3>Noms de régions</h3>
+    <p style="margin:0;font-size:14px;color:var(--muted)">Des repères en lettres espacées sur la carte (ex. LUZON). Le nom commence à l'endroit placé.</p>
+    <div class="lignes-encart">${liste.map((x, k) => `<fieldset><label>Nom<input name="n${k}" value="${esc(x.nom || '')}" placeholder="Ex. Visayas"></label>
+      <div class="cols3"><label>Latitude<input name="la${k}" inputmode="decimal" value="${isFinite(x.lat) ? x.lat : ''}"></label><label>Longitude<input name="lo${k}" inputmode="decimal" value="${isFinite(x.lon) ? x.lon : ''}"></label>
+      <label>&nbsp;<button value="placer-${k}" formnovalidate>Placer</button></label></div>
+      <div class="btns" style="justify-content:flex-start"><button value="suppr-${k}" class="danger" formnovalidate>Retirer</button></div></fieldset>`).join('') || '<p class="vide">Aucun nom de région.</p>'}</div>
+    <div class="btns"><button value="ajout" class="gauche" formnovalidate>+ Région</button><button value="annuler" formnovalidate>Annuler</button><button value="ok" class="pri">Enregistrer</button></div>`,
+  async (b, f) => {
+    const num = x => { const t = String(x ?? '').trim().replace(',', '.'); return t === '' ? null : Number(t); };
+    const lu = liste.map((x, k) => ({ id: x.id || rid(), nom: (f.get('n' + k) || '').trim(), lat: num(f.get('la' + k)), lon: num(f.get('lo' + k)) }));
+    if (b === 'ajout') { lu.push({ id: rid(), nom: '', lat: null, lon: null }); dlgRegions(lu); return false; }
+    if (b && b.startsWith('suppr-')) { lu.splice(Number(b.slice(6)), 1); dlgRegions(lu); return false; }
+    if (b && b.startsWith('placer-')) { const k = Number(b.slice(7)); dlg.close(); debutPlacement(lu[k].nom || 'la région', ll => { if (ll) { lu[k].lat = +ll.lat.toFixed(3); lu[k].lon = +ll.lng.toFixed(3); } dlgRegions(lu); }); return false; }
+    await ecrire(() => refV(v.id).update({ regions: lu.filter(x => x.nom && Number.isFinite(x.lat) && Number.isFinite(x.lon)) }), 'Régions enregistrées');
+  });
+}
+
+async function deplacer(id, sens) {
+  const L = S.etapes, k = L.findIndex(e => e.id === id), j = k + sens;
+  if (k < 0 || j < 0 || j >= L.length) return;
+  const a = L[k], b = L[j];
+  let oa = a.ordre, ob = b.ordre;
+  if (oa === ob) { oa = k + 1; ob = j + 1; }
+  await ecrire(async () => { await refE(S.cur, a.id).update({ ordre: ob }); await refE(S.cur, b.id).update({ ordre: oa }); });
+}
+
+async function figer() {
+  const v = S.voyages.get(S.cur);
+  if (!await confirmer('Figer l\'itinéraire actuel comme prévisionnel de référence ? Les changements suivants apparaîtront comme des écarts.', 'Figer')) return;
+  const etapes = S.etapes.map(({ id, nom, lat, lon, nuits, arrivee, transit, quoi, etiquette }) => ({ id, nom, lat: lat ?? null, lon: lon ?? null, nuits: nuits || 0, arrivee: arrivee || '', transit: !!transit, quoi: quoi || '', etiquette: etiquette || '' }));
+  const [y, m, d] = today().split('-');
+  await ecrire(() => refV(v.id).update({ fige: { le: `${d}/${m}/${y}`, depart: v.depart || '', etapes } }), 'Prévisionnel figé');
+}
+
+function dlgIdee(i) {
+  const n = !i; i = i || {};
+  ouvrir(`<h3>${n ? 'Nouvelle idée' : 'Modifier l\'idée'}</h3>
+    <label>Destination<input name="nom" required value="${esc(i.nom || '')}" placeholder="Pays ou région"></label>
+    <div class="cols3"><label>Saison<input name="saison" value="${esc(i.saison || '')}" placeholder="Mois favorables"></label>
+    <label>Durée<input name="duree" value="${esc(i.duree || '')}" placeholder="Ex. 3 semaines"></label>
+    <label>Budget<input name="budget" value="${esc(i.budget || '')}" placeholder="Indicatif"></label></div>
+    <label>Notes<textarea name="notes" placeholder="Envies, contraintes, liens">${esc(i.notes || '')}</textarea></label>
+    <div class="btns">${n ? '' : '<button value="suppr" class="danger gauche" formnovalidate>Supprimer</button>'}<button value="annuler" formnovalidate>Annuler</button><button value="ok" class="pri">Enregistrer</button></div>`,
+  async (b, f) => {
+    if (b === 'suppr') { dlg.close(); if (await confirmer(`Supprimer l'idée « ${i.nom} » ?`)) await ecrire(() => refI(i.id).delete(), 'Idée supprimée'); return false; }
+    const d = { nom: f.get('nom').trim(), saison: f.get('saison').trim(), duree: f.get('duree').trim(), budget: f.get('budget').trim(), notes: f.get('notes').trim() };
+    if (n) await ecrire(() => refI(rid()).set({ ...d, voyageId: null, cree: Date.now() }), 'Idée ajoutée');
+    else await ecrire(() => refI(i.id).update(d), 'Idée enregistrée');
+  });
+}
+
+/* ---------- exports ---------- */
+const slug = s => (s || 'voyage').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'voyage';
+async function telecharger(filename, data) {
+  if (!downloads) return toast('Téléchargement indisponible ici');
+  try { await downloads.save({ filename, data }); } catch (e) { if (e?.code !== 'declined') toast('Téléchargement impossible : ' + (e?.message || e?.code)); }
+}
+function dlgExport() {
+  ouvrir(`<h3>Exporter</h3>
+    <p style="margin:0">Le voyage au format du site GitHub Pages, ou le carnet en page autonome (hébergements et notes par jour, imprimable en PDF depuis le navigateur).</p>
+    <div class="btns" style="justify-content:flex-start"><button value="json" class="pri">Voyage en JSON (GitHub Pages)</button><button value="html">Carnet en page HTML</button></div>
+    <div class="btns"><button value="annuler" formnovalidate>Fermer</button></div>`,
+  async b => { if (b === 'json') await exportJSON(); if (b === 'html') await exportCarnet(); });
+}
+async function exportJSON() {
+  const v = S.voyages.get(S.cur), [y, m, d] = today().split('-');
+  const etapes = calcul(S.etapes, v.depart).filter(e => e.statut !== 'annule').map(e => {
+    const o = { nom: e.nom, nuits: e.nuits || 0, dates: e.dates, quoi: e.quoi || '' };
+    if (e.transit) return { transit: true, ...o };
+    return { id: slug(e.nom.replace(/\s*\(.*\)/, '')), ...o, lat: e.lat, lon: e.lon, ...(e.arrivee ? { arrivee: e.arrivee } : {}), ...(e.etiquette ? { etiquette: e.etiquette } : {}) };
+  });
+  const j = { titre: v.titre, sousTitre: v.sousTitre || '', statut: v.statut || '', misAJour: `${d}/${m}/${y}`, note: 'Tracés indicatifs.', etapes };
+  await telecharger(slug(v.titre) + '.json', JSON.stringify(j, null, 2));
+}
+async function exportCarnet() {
+  const v = S.voyages.get(S.cur);
+  const para = t => String(t).split(/\n{2,}/).filter(Boolean).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+  const corps = cartesCarnet(v).map(({ e, champs }) => `<article><h2>${esc(e.nom)}</h2><div class="d">${esc(e.dates)} · ${esc(pl(e.nuits || 0, 'nuit'))}</div>${e.hebergement ? `<p><b>Hébergement</b> · ${esc(e.hebergement)}</p>` : ''}${champs.filter(c => c.val.trim()).map(c => `<div class="d" style="margin-top:12px">${esc(c.lib)}</div>${para(c.val)}`).join('')}</article>`).join('');
+  const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(v.titre)}</title><style>body{margin:0 auto;max-width:760px;padding:32px 18px;font:17px/1.6 system-ui,sans-serif;color:#1d2a2c;background:#f8faf9}h1{font-size:40px;line-height:1.05;margin:0 0 6px}h2{margin:0;font-size:24px}.d{font-family:ui-monospace,monospace;font-size:13px;color:#5f6f72}p{margin:4px 0 8px}article{margin:36px 0;break-inside:avoid-page}</style></head><body><h1>${esc(v.titre)}</h1><p>${esc(v.sousTitre || '')}</p>${corps}</body></html>`;
+  await telecharger(slug(v.titre) + '-carnet.html', html);
+}
+async function sauvegarder() {
+  try {
+    const out = { app: 'carnets-de-voyage', version: 1, le: today(), voyages: [], idees: [...S.idees.values()] };
+    for (const v of S.voyages.values()) {
+      const s = await db.collection('voyages/' + v.id + '/etapes').get();
+      out.voyages.push({ ...v, etapes: s.docs.map(d => ({ id: d.id, ...d.data() })) });
+    }
+    await telecharger(`sauvegarde-carnets-${today()}.json`, JSON.stringify(out, null, 2));
+  } catch (e) { toast('Sauvegarde impossible : ' + (e?.message || 'erreur')); }
+}
+async function restaurer(file) {
+  let j; try { j = JSON.parse(await file.text()); } catch (e) { return toast('Fichier illisible'); }
+  if (j?.app !== 'carnets-de-voyage' || !Array.isArray(j.voyages)) return toast('Ce fichier n\'est pas une sauvegarde de l\'app');
+  if (!await confirmer(`Restaurer ${pl(j.voyages.length, 'voyage')} et ${pl((j.idees || []).length, 'idée')} ? Les éléments de même identifiant seront remplacés.`, 'Restaurer')) return;
+  const ok = s => /^[A-Za-z0-9_.~:@+-]{1,100}$/.test(s);
+  try {
+    for (const { etapes = [], id, ...v } of j.voyages) {
+      if (!ok(id)) continue;
+      await refV(id).set(v);
+      for (const { id: eid, ...e } of etapes) if (ok(eid)) await refE(id, eid).set(e);
+    }
+    for (const { id, ...i } of j.idees || []) if (ok(id)) await refI(id).set(i);
+    toast('Sauvegarde restaurée');
+  } catch (e) { toast('Restauration incomplète : ' + (e?.message || 'erreur')); }
+}
+
+/* ---------- événements ---------- */
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-a]');
+  const li = ev.target.closest('li.et[data-k]');
+  if (!b && li) return selection(li.dataset.k);
+  if (!b) return;
+  const a = b.dataset.a, id = b.dataset.id;
+  if (a === 'nouveau-voyage') dlgVoyage();
+  else if (a === 'idee') dlgIdee(id && S.idees.get(id));
+  else if (a === 'convertir') dlgVoyage(null, S.idees.get(id));
+  else if (a === 'onglet') { S.onglet = b.dataset.o; S.lecture = false; rendre(); }
+  else if (a === 'vue') { S.vue = b.dataset.o; majVoyage(); }
+  else if (a === 'modif-voyage') dlgVoyage(S.voyages.get(S.cur));
+  else if (a === 'figer') figer();
+  else if (a === 'exporter') dlgExport();
+  else if (a === 'encarts') dlgEncarts();
+  else if (a === 'regions') dlgRegions();
+  else if (a === 'etape') { ev.stopPropagation(); dlgEtape(id && S.etapes.find(e => e.id === id)); }
+  else if (a === 'monter') { ev.stopPropagation(); deplacer(id, -1); }
+  else if (a === 'descendre') { ev.stopPropagation(); deplacer(id, 1); }
+  else if (a === 'annuler-placement') finirPlacement(null);
+  else if (a === 'lecture') { S.lecture = !S.lecture; rendre(); }
+  else if (a === 'sauver') sauvegarder();
+});
+document.addEventListener('keydown', ev => { const li = ev.target.closest?.('li.et[data-k]'); if (li && ev.key === 'Enter' && ev.target === li) selection(li.dataset.k); });
+document.addEventListener('mouseover', ev => { const li = ev.target.closest('li.et[data-k]'); if (li && !li.contains(ev.relatedTarget)) allumer([li.dataset.k], true); });
+document.addEventListener('mouseout', ev => { const li = ev.target.closest('li.et[data-k]'); if (li && !li.contains(ev.relatedTarget)) allumer([li.dataset.k], false); });
+document.addEventListener('change', async ev => {
+  const t = ev.target;
+  if (t.id === 'restaurer' && t.files[0]) { await restaurer(t.files[0]); t.value = ''; }
+  if (t.dataset.e && t.dataset.k) {
+    const e = S.etapes.find(x => x.id === t.dataset.e), k = t.dataset.k; if (!e) return;
+    let maj = null;
+    if (k === 'h') { if ((e.hebergement || '') !== t.value) maj = { hebergement: t.value }; }
+    else if (k === 'd') { if ((e.depart || '') !== t.value) maj = { depart: t.value }; }
+    else { const i = Number(k.slice(1)), arr = [...(e.jours || [])]; while (arr.length <= i) arr.push(''); if (arr[i] !== t.value) { arr[i] = t.value; maj = { jours: arr }; } }
+    if (maj) await ecrire(() => refE(S.cur, e.id).update(maj), 'Enregistré');
+  }
+});
+dlg.addEventListener('close', () => { if (brouillon && !placer) brouillon = null; });
+
+rendre();
+demarrer();
+}
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
+</body>
+</html>
