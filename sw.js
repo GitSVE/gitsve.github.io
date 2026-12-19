@@ -1,5 +1,5 @@
 /* Hors ligne : l'app et le fond de carte sont mis en cache à l'installation. */
-const VERSION = 'carnets-v2';
+const VERSION = 'carnets-v3';
 const COQUILLE = ['./', 'index.html', 'manifest.webmanifest', 'local-db.js', 'leaflet.js', 'leaflet.css', 'topojson-client.min.js', 'terres.json', 'lignes.json', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(COQUILLE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
