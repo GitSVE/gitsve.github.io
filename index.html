@@ -610,7 +610,8 @@ function majBilan() {
 }
 
 /* ---------- dépenses ---------- */
-const CATS = ['Transport', 'Hébergement', 'Repas', 'Activités', 'Avant le départ', 'Divers'];
+const CATS = ['Vol', 'Transport', 'Hébergement', 'Repas', 'Activités', 'Formalités', 'Divers'];
+const normCat = c => c === 'Avant le départ' ? 'Vol' : c;   // ancienne catégorie renommée
 const reglesOk = v => Array.isArray(v.personnes) && v.personnes.length === 2 && v.personnes.every(Boolean) && v.devise && v.taux > 0;
 const enEur = (v, d) => d.devise === 'EUR' ? d.montant : d.montant / v.taux;
 const eur = n => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
@@ -706,7 +707,7 @@ async function demarrer() {
   if (!db) { etat.textContent = 'Stockage local inaccessible.'; app.innerHTML = '<p class="vide">Les données ne sont pas accessibles dans cette vue.</p>'; return; }
   const t = setTimeout(() => { etat.textContent = 'Données pas encore joignables…'; }, 10000);
   db.collection('voyages').onSnapshot(s => {
-    S.voyages = new Map(s.docs.map(d => [d.id, { id: d.id, ...d.data() }]));
+    S.voyages = new Map(s.docs.map(d => { const v = { id: d.id, ...d.data() }; if (Array.isArray(v.depenses)) v.depenses = v.depenses.map(x => ({ ...x, cat: normCat(x.cat) })); return [d.id, v]; }));
     if (!s.metadata.fromCache) { S.charge.v = true; clearTimeout(t); etat.textContent = ''; }
     if (S.cur && app.dataset.vue?.startsWith(S.cur)) { if (!occupe()) majVoyage(); } else rendre();
   }, e => { clearTimeout(t); etat.textContent = 'Erreur de données : ' + e.message; });
