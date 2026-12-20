@@ -634,15 +634,9 @@ function majDepenses() {
       <span class="rangee"><button data-a="dep-regles">Réglages</button><button class="pri" data-a="depense">+ Dépense</button></span></div>
     <div class="kpis"><div><b>${eur(total)}</b><span>coût total · ${esc(loc(v, total * v.taux))}</span></div></div>
     ${D.length ? `<div class="dette">${dette}</div>
-    <h2>Par catégorie</h2>
-    <div class="scroll"><table class="cmp" style="min-width:0;width:100%"><tbody>${parCat.map(([c, t]) => `<tr><td>${esc(c)}</td><td>${eur(t)}</td><td style="color:var(--muted)">${esc(loc(v, t * v.taux))}</td></tr>`).join('')}
-      <tr><td><b>Total</b></td><td><b>${eur(total)}</b></td><td style="color:var(--muted)">${esc(loc(v, total * v.taux))}</td></tr></tbody></table></div>
-    <h2>Part de chacun</h2>
-    <div class="scroll"><table class="cmp" style="min-width:0;width:100%"><thead><tr><th></th><th>A payé</th><th>Sa part</th></tr></thead><tbody>
-      ${[0, 1].map(k => `<tr><td>${esc(P[k])}</td><td>${eur(paye[k])}</td><td>${eur(total / 2)}</td></tr>`).join('')}</tbody></table></div>
     <h2>${pl(D.length, 'dépense')}</h2>
-    <ul class="deps">${D.map(d => `<li data-a="depense" data-id="${esc(d.id)}"><b>${esc(d.cat)}</b><span class="m">${esc(montant(v, d))}</span>
-      <span class="s">Payé par ${esc(P[d.payeur || 0])}${d.devise !== 'EUR' ? ' · ' + eur(enEur(v, d)) : ''}${d.note ? ' · ' + esc(d.note) : ''}</span></li>`).join('')}</ul>`
+    <ul class="deps">${D.map(d => `<li data-a="depense" data-id="${esc(d.id)}"><b>${esc(d.note || d.cat)}</b><span class="m">${esc(montant(v, d))}</span>
+      <span class="s">${d.note ? esc(d.cat) + ' · ' : ''}Payé par ${esc(P[d.payeur || 0])}${d.devise !== 'EUR' ? ' · ' + eur(enEur(v, d)) : ''}</span></li>`).join('')}</ul>`
     : '<p class="vide">Aucune dépense pour l\'instant.</p>'}`;
 }
 function bilanDepenses(v) {
@@ -653,9 +647,9 @@ function bilanDepenses(v) {
   const paye = [0, 1].map(k => D.filter(d => (d.payeur || 0) === k).reduce((t, d) => t + enEur(v, d), 0));
   return `<h2>Dépenses</h2>
   <div class="kpis"><div><b>${eur(total)}</b><span>coût total · ${esc(loc(v, total * v.taux))}</span></div></div>
-  <h2>Payé par personne</h2>
-  <div class="scroll"><table class="cmp" style="min-width:0;width:100%"><tbody>${[0, 1].map(k => ligne(esc(v.personnes[k]), paye[k])).join('')}</tbody></table></div>
-  <p class="vide" style="font-size:13px">Part de chacun : ${eur(total / 2)}.</p>
+  <h2>Part de chacun</h2>
+  <div class="scroll"><table class="cmp" style="min-width:0;width:100%"><thead><tr><th></th><th>A payé</th><th>Sa part</th></tr></thead><tbody>
+    ${[0, 1].map(k => `<tr><td>${esc(v.personnes[k])}</td><td>${eur(paye[k])}</td><td>${eur(total / 2)}</td></tr>`).join('')}</tbody></table></div>
   <h2>Par catégorie</h2>
   <div class="scroll"><table class="cmp" style="min-width:0;width:100%"><tbody>${parCat.map(([c, t]) => ligne(esc(c), t)).join('')}${ligne('Total', total, true)}</tbody></table></div>`;
 }
