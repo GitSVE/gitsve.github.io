@@ -968,7 +968,7 @@ dlg.addEventListener('close', () => { if (brouillon && !placer) brouillon = null
 rendre();
 demarrer();
 }
-if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => {}); })).catch(() => {}));
 </script>
 </body>
 </html>
