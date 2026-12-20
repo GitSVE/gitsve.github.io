@@ -152,6 +152,15 @@ details.jour{display:block}
 .barre div{height:14px;background:var(--line);border-radius:7px;overflow:hidden}.barre i{display:block;height:100%;border-radius:7px}
 .barre b{font-family:var(--mono);font-size:12.5px;font-weight:500;white-space:nowrap}
 .scroll{overflow-x:auto}
+.dep-tete{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.dep-tete .vide{font-size:14px}
+.dette{background:var(--paper);border:1px solid var(--accent);border-radius:8px;padding:12px 16px;font-size:17px;margin:12px 0}
+ul.deps{list-style:none;margin:0;padding:0;background:var(--paper);border:1px solid var(--line);border-radius:8px}
+ul.deps li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 14px;border-top:1px solid var(--line);cursor:pointer}
+ul.deps li:first-child{border-top:0}
+ul.deps li:hover{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+ul.deps .m{font-family:var(--mono);font-size:14px;text-align:right;white-space:nowrap}
+ul.deps .s{font-size:13px;color:var(--muted);grid-column:1/-1}
 table.cmp{border-collapse:collapse;background:var(--paper);border:1px solid var(--line);border-radius:8px;min-width:420px}
 .cmp th,.cmp td{padding:8px 14px;text-align:right;border-top:1px solid var(--line);font-size:14px}
 .cmp th:first-child,.cmp td:first-child{text-align:left}.cmp th{color:var(--muted);font-weight:600;border-top:0}
@@ -283,6 +292,7 @@ function rendreVoyage(id) {
       <div class="tabs" role="tablist">
         <button role="tab" data-a="onglet" data-o="itin" aria-selected="${S.onglet === 'itin'}">Itinéraire</button>
         <button role="tab" data-a="onglet" data-o="carnet" aria-selected="${S.onglet === 'carnet'}">Carnet</button>
+        <button role="tab" data-a="onglet" data-o="depenses" aria-selected="${S.onglet === 'depenses'}">Dépenses</button>
         <button role="tab" data-a="onglet" data-o="bilan" aria-selected="${S.onglet === 'bilan'}">Bilan</button></div>
       ${S.onglet === 'itin' ? `<div class="grid">
         <div class="gauche" id="gauche"><div class="mapbox" id="mapbox"><div id="bandeau"></div><div id="carte" role="img" aria-label="Carte de l'itinéraire"></div>
@@ -291,7 +301,7 @@ function rendreVoyage(id) {
             <span><svg viewBox="0 0 34 8"><line x1="1" y1="4" x2="33" y2="4" stroke="var(--bateau)" stroke-width="2.6" stroke-dasharray="2 6" stroke-linecap="round"/></svg>Bateau</span>
             <span><svg viewBox="0 0 34 8"><line x1="1" y1="4" x2="33" y2="4" stroke="var(--vol)" stroke-width="2" stroke-dasharray="9 7"/></svg>Avion</span></div></div>
           <div id="encarts" class="encarts"></div></div>
-        <section class="book" id="book"></section></div>` : S.onglet === 'carnet' ? `<div id="carnet"></div>` : `<div id="bilan"></div>`}`;
+        <section class="book" id="book"></section></div>` : S.onglet === 'carnet' ? `<div id="carnet"></div>` : S.onglet === 'depenses' ? `<div id="depenses"></div>` : `<div id="bilan"></div>`}`;
     if (S.onglet === 'itin') creerCarte();
   }
   majVoyage();
@@ -299,7 +309,6 @@ function rendreVoyage(id) {
 
 function liste() {   // étapes affichées selon la vue
   const v = S.voyages.get(S.cur);
-  if (S.vue === 'prevu' && v.fige) return calcul(v.fige.etapes, v.fige.depart || v.depart);
   return calcul(S.etapes, v.depart);
 }
 
@@ -310,28 +319,19 @@ function majVoyage() {
     <h1>${esc(v.titre)}</h1>
     <div class="stats">${v.depart ? `<span>Départ <b>${esc(jm(jour(v.depart, 0)))}</b></span>` : ''}${stats(L).map(s => `<span><b>${s[0]}</b> ${esc(s[1])}</span>`).join('')}</div>
     <div class="rangee">
-      ${v.fige ? `<span class="seg"><button data-a="vue" data-o="prevu" aria-pressed="${S.vue === 'prevu'}">Prévu</button><button data-a="vue" data-o="reel" aria-pressed="${S.vue === 'reel'}">Réel</button></span>
-        <span class="vide" style="font-size:13px">Prévisionnel figé le ${esc(v.fige.le || '')}</span>` : `<button data-a="figer">Figer le prévisionnel</button>`}
       <button data-a="modif-voyage">Modifier le voyage</button>
       <button data-a="exporter">Exporter</button></div>`;
-  if (S.onglet === 'itin') { majListe(L); majCarte(L); majEncarts(L); } else if (S.onglet === 'carnet') majCarnet(); else majBilan();
+  if (S.onglet === 'itin') { majListe(L); majCarte(L); majEncarts(L); } else if (S.onglet === 'carnet') majCarnet(); else if (S.onglet === 'depenses') majDepenses(); else majBilan();
 }
 
 function majListe(L) {
-  const v = S.voyages.get(S.cur), lecture = S.vue === 'prevu';
-  const fige = new Map((v.fige?.etapes || []).map(e => [e.id, e]));
+  const lecture = false;
   let i = 0;
   $('#book').innerHTML = `<div class="bt"><b>Carnet d'étapes${lecture ? ' · prévisionnel' : ''}</b>${lecture ? '' : '<span class="rangee"><button data-a="regions">Régions</button><button class="pri" data-a="etape">+ Étape</button></span>'}</div>
   ${L.length ? '' : '<p class="vide" style="padding:0 14px 14px">Aucune étape. Ajoutez la première, puis placez-la sur la carte.</p>'}
   <ol>${L.map((e, k) => {
     const n = e.transit ? '–' : (e.statut === 'annule' ? '×' : ++i);
-    const f = fige.get(e.id);
-    let ecart = '';
-    if (!lecture && v.fige) {
-      if (!f) ecart = '<span class="badge b-imprevu">imprévue</span>';
-      else { const d = []; if (f.nom !== e.nom) d.push('lieu : ' + esc(f.nom)); if ((f.nuits || 0) !== (e.nuits || 0)) d.push(pl(f.nuits || 0, 'nuit')); if (d.length) ecart = `<div class="ecart">Prévu : ${d.join(', ')}</div>`; }
-    }
-    const st = !lecture && e.statut && e.statut !== 'prevu' ? `<span class="badge b-${esc(e.statut)}">${esc(STATUTS_E[e.statut] || '')}</span>` : '';
+    const ecart = '', st = '';
     return `<li class="et ${e.transit ? 'transit' : ''} ${e.statut === 'annule' ? 'annule' : ''} ${S.sel === e.id ? 'on' : ''}" ${e.transit ? '' : `data-k="${esc(e.id)}"`} tabindex="0">
       <span class="num">${n}</span>
       <div><div class="row"><b>${esc(e.nom)}</b><span class="n">${e.nuits ? esc(pl(e.nuits, 'nuit')) : ''}</span></div>
@@ -598,30 +598,86 @@ function mesures(etapes) {
 const fmt = n => Math.round(n).toLocaleString('fr-FR');
 function majBilan() {
   const box = $('#bilan'); if (!box) return;
-  const v = S.voyages.get(S.cur), R = mesures(S.etapes), P = v.fige ? mesures(v.fige.etapes) : null;
+  const R = mesures(S.etapes);
   const modes = [['terre', 'Route', '--terre'], ['bateau', 'Bateau', '--bateau'], ['vol', 'Avion', '--vol']];
   const max = Math.max(1, ...modes.map(m => R.km[m[0]]));
-  const fige = new Map((v.fige?.etapes || []).map(e => [e.id, e]));
-  const cpt = k => S.etapes.filter(e => e.statut === k).length;
-  const imprevues = v.fige ? S.etapes.filter(e => !fige.has(e.id)) : [];
-  const ecarts = [];
-  if (v.fige) {
-    S.etapes.forEach(e => { const f = fige.get(e.id); if (!f) ecarts.push(['Imprévue', e.nom, pl(e.nuits || 0, 'nuit')]); else if (e.statut === 'annule') ecarts.push(['Annulée', e.nom, pl(f.nuits || 0, 'nuit') + ' prévues']); else { const d = []; if (f.nom !== e.nom) d.push(`${f.nom} → ${e.nom}`); if ((f.nuits || 0) !== (e.nuits || 0)) d.push(`${f.nuits || 0} → ${pl(e.nuits || 0, 'nuit')}`); if (f.arrivee !== (e.arrivee || '')) d.push(`arrivée ${MODES[f.arrivee || ''] || '—'} → ${MODES[e.arrivee || ''] || '—'}`); if (d.length) ecarts.push(['Modifiée', e.nom, d.join(', ')]); } });
-    const ids = new Set(S.etapes.map(e => e.id));
-    v.fige.etapes.forEach(f => { if (!ids.has(f.id)) ecarts.push(['Supprimée', f.nom, pl(f.nuits || 0, 'nuit') + ' prévues']); });
-  }
-  const ligne = (lib, a, b, u = '') => `<tr><td>${lib}</td><td>${fmt(a)}${u}</td><td>${fmt(b)}${u}</td><td class="${b !== a ? 'diff' : ''}">${b === a ? '=' : (typeof a === 'number' ? (b > a ? '+' : '') + fmt(b - a) + u : '≠')}</td></tr>`;
   box.innerHTML = `
   <div class="kpis"><div><b>${R.nuits}</b><span>nuits</span></div><div><b>${R.etapes}</b><span>étapes</span></div><div><b>${fmt(R.total)}</b><span>km à vol d'oiseau</span></div><div><b>${R.nb.vol + R.nb.bateau + R.nb.terre}</b><span>trajets</span></div></div>
   <h2>Distance par mode de transport</h2>
   <div class="barres">${modes.map(([k, lib, c]) => `<div class="barre"><span>${lib}</span><div><i style="width:${(R.km[k] / max * 100).toFixed(1)}%;background:var(${c})"></i></div><b>${fmt(R.km[k])} km · ${pl(R.nb[k], 'trajet')}</b></div>`).join('')}</div>
-  <p class="vide" style="font-size:13px">Distances en ligne droite entre étapes placées sur la carte, hors étapes annulées.</p>
-  <h2>Prévu et réel</h2>
-  ${P ? `<div class="scroll"><table class="cmp"><thead><tr><th></th><th>Prévu (${esc(v.fige.le || '')})</th><th>Réel</th><th>Écart</th></tr></thead><tbody>
-    ${ligne('Nuits', P.nuits, R.nuits)}${ligne('Étapes', P.etapes, R.etapes)}${ligne('Distance', Math.round(P.total), Math.round(R.total), ' km')}${ligne('Vols', P.nb.vol, R.nb.vol)}${ligne('Trajets en bateau', P.nb.bateau, R.nb.bateau)}</tbody></table></div>
-    <div class="stats" style="margin:12px 0">${[[cpt('fait'), 'faite'], [cpt('modifie'), 'modifiée'], [cpt('annule'), 'annulée'], [imprevues.length, 'imprévue'], [S.etapes.filter(e => (e.statut || 'prevu') === 'prevu').length, 'encore prévue']].map(([n, w]) => `<span><b>${n}</b> ${w.replace(/(e)$/, n > 1 ? 'es' : 'e').replace('encore prévue', n > 1 ? 'encore prévues' : 'encore prévue')}</span>`).join('')}</div>
-    ${ecarts.length ? `<h2>Écarts étape par étape</h2><ol class="ecarts">${ecarts.map(([t, n, d]) => `<li><span class="badge b-${t === 'Imprévue' ? 'imprevu' : t === 'Modifiée' ? 'modifie' : 'annule'}">${t}</span> <b>${esc(n)}</b> <span class="what">${esc(d)}</span></li>`).join('')}</ol>` : '<p class="vide">Aucun écart avec le prévisionnel pour l\'instant.</p>'}`
-  : `<p class="vide">Figez le prévisionnel (en haut de page) pour suivre ici les écarts avec le réel.</p>`}`;
+  <p class="vide" style="font-size:13px">Distances en ligne droite entre étapes placées sur la carte.</p>`;
+}
+
+/* ---------- dépenses ---------- */
+const CATS = ['Transport', 'Hébergement', 'Repas', 'Activités', 'Avant le départ', 'Divers'];
+const reglesOk = v => Array.isArray(v.personnes) && v.personnes.length === 2 && v.personnes.every(Boolean) && v.devise && v.taux > 0;
+const enEur = (v, d) => d.devise === 'EUR' ? d.montant : d.montant / v.taux;
+const eur = n => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+const loc = (v, n) => Math.round(n).toLocaleString('fr-FR') + ' ' + v.devise;
+const montant = (v, d) => d.devise === 'EUR' ? eur(d.montant) : loc(v, d.montant);
+let derniere = { devise: null, payeur: 0, cat: null };
+function majDepenses() {
+  const box = $('#depenses'); if (!box) return;
+  const v = S.voyages.get(S.cur);
+  if (!reglesOk(v)) {
+    box.innerHTML = `<p>Pour suivre les dépenses, indiquez d'abord les deux personnes qui partagent les frais, la devise locale et le taux de change.</p><button class="pri" data-a="dep-regles">Régler les dépenses</button>`;
+    return;
+  }
+  const D = (v.depenses || []).slice().sort((a, b) => (b.cree || 0) - (a.cree || 0));
+  const total = D.reduce((t, d) => t + enEur(v, d), 0);
+  const parCat = CATS.map(c => [c, D.filter(d => d.cat === c).reduce((t, d) => t + enEur(v, d), 0)]).filter(x => x[1] > 0);
+  const paye = [0, 1].map(k => D.filter(d => (d.payeur || 0) === k).reduce((t, d) => t + enEur(v, d), 0));
+  const ecart = (paye[0] - paye[1]) / 2, P = v.personnes;
+  const dette = Math.abs(ecart) < .005 ? 'Comptes équilibrés.' : `<b>${esc(P[ecart > 0 ? 1 : 0])}</b> doit <b>${eur(Math.abs(ecart))}</b> à <b>${esc(P[ecart > 0 ? 0 : 1])}</b>`;
+  box.innerHTML = `<div class="dep-tete"><span class="vide">${esc(P[0])} et ${esc(P[1])} · 1 € = ${String(v.taux).replace('.', ',')} ${esc(v.devise)}</span>
+      <span class="rangee"><button data-a="dep-regles">Réglages</button><button class="pri" data-a="depense">+ Dépense</button></span></div>
+    <div class="kpis"><div><b>${eur(total)}</b><span>coût total · ${esc(loc(v, total * v.taux))}</span></div></div>
+    ${D.length ? `<div class="dette">${dette}</div>
+    <h2>Par catégorie</h2>
+    <div class="scroll"><table class="cmp" style="min-width:0;width:100%"><tbody>${parCat.map(([c, t]) => `<tr><td>${esc(c)}</td><td>${eur(t)}</td><td style="color:var(--muted)">${esc(loc(v, t * v.taux))}</td></tr>`).join('')}
+      <tr><td><b>Total</b></td><td><b>${eur(total)}</b></td><td style="color:var(--muted)">${esc(loc(v, total * v.taux))}</td></tr></tbody></table></div>
+    <h2>Part de chacun</h2>
+    <div class="scroll"><table class="cmp" style="min-width:0;width:100%"><thead><tr><th></th><th>A payé</th><th>Sa part</th></tr></thead><tbody>
+      ${[0, 1].map(k => `<tr><td>${esc(P[k])}</td><td>${eur(paye[k])}</td><td>${eur(total / 2)}</td></tr>`).join('')}</tbody></table></div>
+    <h2>${pl(D.length, 'dépense')}</h2>
+    <ul class="deps">${D.map(d => `<li data-a="depense" data-id="${esc(d.id)}"><b>${esc(d.cat)}</b><span class="m">${esc(montant(v, d))}</span>
+      <span class="s">Payé par ${esc(P[d.payeur || 0])}${d.devise !== 'EUR' ? ' · ' + eur(enEur(v, d)) : ''}${d.note ? ' · ' + esc(d.note) : ''}</span></li>`).join('')}</ul>`
+    : '<p class="vide">Aucune dépense pour l\'instant.</p>'}`;
+}
+function dlgRegles() {
+  const v = S.voyages.get(S.cur), P = v.personnes || ['', ''];
+  ouvrir(`<h3>Réglages des dépenses</h3>
+    <p style="margin:0;font-size:14px;color:var(--muted)">Les frais sont partagés à parts égales entre deux personnes.</p>
+    <div class="cols"><label>Personne 1<input name="p0" required value="${esc(P[0] || '')}"></label><label>Personne 2<input name="p1" required value="${esc(P[1] || '')}"></label></div>
+    <div class="cols"><label>Devise locale<input name="devise" required maxlength="6" value="${esc(v.devise || '')}" placeholder="Ex. PHP"></label>
+      <label>Taux : 1 € =<input name="taux" required inputmode="decimal" value="${v.taux ? String(v.taux).replace('.', ',') : ''}" placeholder="Ex. 64"></label></div>
+    <div class="btns"><button value="annuler" formnovalidate>Annuler</button><button value="ok" class="pri">Enregistrer</button></div>`,
+  async (b, f) => {
+    const taux = Number(String(f.get('taux')).trim().replace(',', '.'));
+    if (!(taux > 0)) { toast('Taux invalide'); return false; }
+    const d = { personnes: [f.get('p0').trim(), f.get('p1').trim()], devise: f.get('devise').trim().toUpperCase(), taux };
+    if (!d.personnes.every(Boolean) || !d.devise) return false;
+    await ecrire(() => refV(v.id).update(d), 'Réglages enregistrés');
+  });
+}
+function dlgDepense(id) {
+  const v = S.voyages.get(S.cur), liste = v.depenses || [], n = !id;
+  const d = liste.find(x => x.id === id) || { montant: '', devise: derniere.devise || v.devise, cat: derniere.cat || CATS[0], payeur: derniere.payeur, note: '' };
+  ouvrir(`<h3>${n ? 'Nouvelle dépense' : 'Modifier la dépense'}</h3>
+    <div class="cols"><label>Montant<input name="montant" required inputmode="decimal" value="${d.montant === '' ? '' : String(d.montant).replace('.', ',')}" ${n ? 'autofocus' : ''}></label>
+      <label>Devise<select name="devise"><option value="${esc(v.devise)}" ${d.devise !== 'EUR' ? 'selected' : ''}>${esc(v.devise)}</option><option value="EUR" ${d.devise === 'EUR' ? 'selected' : ''}>€</option></select></label></div>
+    <div class="cols"><label>Catégorie<select name="cat">${CATS.map(c => `<option ${c === d.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+      <label>Payé par<select name="payeur">${v.personnes.map((p, k) => `<option value="${k}" ${k === (d.payeur || 0) ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label></div>
+    <label>Note (facultatif)<input name="note" value="${esc(d.note || '')}"></label>
+    <div class="btns">${n ? '' : '<button value="suppr" class="danger gauche" formnovalidate>Supprimer</button>'}<button value="annuler" formnovalidate>Annuler</button><button value="ok" class="pri">Enregistrer</button></div>`,
+  async (b, f) => {
+    if (b === 'suppr') { dlg.close(); if (await confirmer('Supprimer cette dépense ?')) await ecrire(() => refV(v.id).update({ depenses: liste.filter(x => x.id !== id) }), 'Dépense supprimée'); return false; }
+    const m = Number(String(f.get('montant')).trim().replace(/\s/g, '').replace(',', '.'));
+    if (!(m > 0)) { toast('Montant invalide'); return false; }
+    const x = { id: id || rid(), montant: m, devise: f.get('devise') === 'EUR' ? 'EUR' : 'LOC', cat: f.get('cat'), payeur: Number(f.get('payeur')) || 0, note: (f.get('note') || '').trim(), cree: d.cree || Date.now() };
+    derniere = { devise: x.devise === 'EUR' ? 'EUR' : v.devise, payeur: x.payeur, cat: x.cat };
+    await ecrire(() => refV(v.id).update({ depenses: n ? [...liste, x] : liste.map(y => y.id === id ? x : y) }), n ? 'Dépense ajoutée' : 'Dépense enregistrée');
+  });
 }
 
 /* ---------- données ---------- */
@@ -631,7 +687,7 @@ async function ecrire(fn, ok) { try { await fn(); if (ok) toast(ok); } catch (e)
 function ecouterEtapes(id) {
   S.etapes = [];
   unsubEtapes = db.collection('voyages/' + id + '/etapes').orderBy('ordre').onSnapshot(s => {
-    S.etapes = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    S.etapes = s.docs.map(d => ({ id: d.id, ...d.data(), statut: 'prevu' }));
     if (S.cur === id) { if (occupe()) enAttente = true; else majVoyage(); }
   }, e => toast('Étapes inaccessibles : ' + e.message));
 }
@@ -688,7 +744,7 @@ function dlgVoyage(v) {
     const d = { titre: f.get('titre').trim(), depart: f.get('depart'), statut: f.get('statut'), maj: Date.now() };
     if (n) {
       const id = rid();
-      await ecrire(() => refV(id).set({ ...d, fige: null, cree: Date.now() }));
+      await ecrire(() => refV(id).set({ ...d, cree: Date.now() }));
       location.hash = 'v-' + id;
     } else await ecrire(() => refV(v.id).update(d), 'Voyage enregistré');
   });
@@ -716,16 +772,15 @@ function dlgEtape(e) {
       <label>Longitude<input name="lon" inputmode="decimal" value="${isFinite(e.lon) ? e.lon : ''}"></label>
       <label>&nbsp;<button value="placer" formnovalidate>Placer sur la carte</button></label></div>
     ${sample ? `<div class="rangee"><button value="trouver" formnovalidate>Trouver les coordonnées</button><span id="geo" class="vide" style="font-size:14px"></span></div>` : ''}
-    <div class="cols3"><label>Nuits<input type="number" name="nuits" min="0" max="90" value="${e.nuits ?? 1}"></label>
-      <label>Arrivée par<select name="arrivee">${Object.entries(MODES).map(([k, l]) => `<option value="${k}" ${k === (e.arrivee || '') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      <label>Statut<select name="statut">${Object.entries(STATUTS_E).map(([k, l]) => `<option value="${k}" ${k === (e.statut || 'prevu') ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    <div class="cols"><label>Nuits<input type="number" name="nuits" min="0" max="90" value="${e.nuits ?? 1}"></label>
+      <label>Arrivée par<select name="arrivee">${Object.entries(MODES).map(([k, l]) => `<option value="${k}" ${k === (e.arrivee || '') ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
     ${calc ? `<p class="vide" style="margin:0;font-size:14px">Dates calculées : <b>${esc(calc.dates)}</b></p>` : ''}
     <label>Ce qu'on y fait<textarea name="quoi">${esc(e.quoi || '')}</textarea></label>
     <label>Nom sur la carte<select name="etiquette"><option value="">À droite</option><option value="gauche" ${e.etiquette === 'gauche' ? 'selected' : ''}>À gauche</option><option value="aucune" ${e.etiquette === 'aucune' ? 'selected' : ''}>Masqué</option></select></label>
     <div class="btns">${n ? '' : '<button value="suppr" class="danger gauche" formnovalidate>Supprimer</button>'}<button value="annuler" formnovalidate>Annuler</button><button value="ok" class="pri">Enregistrer</button></div>`,
   async (b, f) => {
     const num = x => { const s = String(x ?? '').trim().replace(',', '.'); return s === '' ? null : Number(s); };
-    const d = { nom: (f.get('nom') || '').trim(), transit: f.get('transit') === 'on', lat: num(f.get('lat')), lon: num(f.get('lon')), nuits: Math.max(0, parseInt(f.get('nuits')) || 0), arrivee: f.get('arrivee'), statut: f.get('statut'), quoi: (f.get('quoi') || '').trim(), etiquette: f.get('etiquette') };
+    const d = { nom: (f.get('nom') || '').trim(), transit: f.get('transit') === 'on', lat: num(f.get('lat')), lon: num(f.get('lon')), nuits: Math.max(0, parseInt(f.get('nuits')) || 0), arrivee: f.get('arrivee'), quoi: (f.get('quoi') || '').trim(), etiquette: f.get('etiquette') };
     if (b === 'placer') { brouillon = { ...e, ...d }; dlg.close(); debutPlacement(brouillon.nom, ll => { if (ll) { brouillon.lat = +ll.lat.toFixed(5); brouillon.lon = +ll.lng.toFixed(5); } const x = brouillon; brouillon = null; dlgEtape(x); }); return false; }
     if (b === 'trouver') { trouver(d.nom); return false; }
     if (b === 'suppr') {
@@ -802,13 +857,6 @@ async function deplacer(id, sens) {
   await ecrire(async () => { await refE(S.cur, a.id).update({ ordre: ob }); await refE(S.cur, b.id).update({ ordre: oa }); });
 }
 
-async function figer() {
-  const v = S.voyages.get(S.cur);
-  if (!await confirmer('Figer l\'itinéraire actuel comme prévisionnel de référence ? Les changements suivants apparaîtront comme des écarts.', 'Figer')) return;
-  const etapes = S.etapes.map(({ id, nom, lat, lon, nuits, arrivee, transit, quoi, etiquette }) => ({ id, nom, lat: lat ?? null, lon: lon ?? null, nuits: nuits || 0, arrivee: arrivee || '', transit: !!transit, quoi: quoi || '', etiquette: etiquette || '' }));
-  const [y, m, d] = today().split('-');
-  await ecrire(() => refV(v.id).update({ fige: { le: `${d}/${m}/${y}`, depart: v.depart || '', etapes } }), 'Prévisionnel figé');
-}
 
 
 /* ---------- exports ---------- */
@@ -875,9 +923,7 @@ document.addEventListener('click', async ev => {
   const a = b.dataset.a, id = b.dataset.id;
   if (a === 'nouveau-voyage') dlgVoyage();
   else if (a === 'onglet') { S.onglet = b.dataset.o; S.lecture = false; rendre(); }
-  else if (a === 'vue') { S.vue = b.dataset.o; majVoyage(); }
   else if (a === 'modif-voyage') dlgVoyage(S.voyages.get(S.cur));
-  else if (a === 'figer') figer();
   else if (a === 'exporter') dlgExport();
   else if (a === 'encarts') dlgEncarts();
   else if (a === 'regions') dlgRegions();
@@ -886,6 +932,8 @@ document.addEventListener('click', async ev => {
   else if (a === 'descendre') { ev.stopPropagation(); deplacer(id, 1); }
   else if (a === 'annuler-placement') finirPlacement(null);
   else if (a === 'lecture') { S.lecture = !S.lecture; rendre(); }
+  else if (a === 'dep-regles') dlgRegles();
+  else if (a === 'depense') dlgDepense(id);
   else if (a === 'tout-deplier') { cartesCarnet(S.voyages.get(S.cur)).forEach(({ e }) => plis.ouverts.add(e.id)); majCarnet(); }
   else if (a === 'tout-plier') { plis.ouverts.clear(); majCarnet(); }
   else if (a === 'sauver') sauvegarder();
