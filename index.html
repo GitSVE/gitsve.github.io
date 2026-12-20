@@ -603,6 +603,7 @@ function majBilan() {
   const max = Math.max(1, ...modes.map(m => R.km[m[0]]));
   box.innerHTML = `
   <div class="kpis"><div><b>${R.nuits}</b><span>nuits</span></div><div><b>${R.etapes}</b><span>étapes</span></div><div><b>${fmt(R.total)}</b><span>km à vol d'oiseau</span></div><div><b>${R.nb.vol + R.nb.bateau + R.nb.terre}</b><span>trajets</span></div></div>
+  ${bilanDepenses(S.voyages.get(S.cur))}
   <h2>Distance par mode de transport</h2>
   <div class="barres">${modes.map(([k, lib, c]) => `<div class="barre"><span>${lib}</span><div><i style="width:${(R.km[k] / max * 100).toFixed(1)}%;background:var(${c})"></i></div><b>${fmt(R.km[k])} km · ${pl(R.nb[k], 'trajet')}</b></div>`).join('')}</div>
   <p class="vide" style="font-size:13px">Distances en ligne droite entre étapes placées sur la carte.</p>`;
@@ -643,6 +644,20 @@ function majDepenses() {
     <ul class="deps">${D.map(d => `<li data-a="depense" data-id="${esc(d.id)}"><b>${esc(d.cat)}</b><span class="m">${esc(montant(v, d))}</span>
       <span class="s">Payé par ${esc(P[d.payeur || 0])}${d.devise !== 'EUR' ? ' · ' + eur(enEur(v, d)) : ''}${d.note ? ' · ' + esc(d.note) : ''}</span></li>`).join('')}</ul>`
     : '<p class="vide">Aucune dépense pour l\'instant.</p>'}`;
+}
+function bilanDepenses(v) {
+  if (!reglesOk(v) || !(v.depenses || []).length) return `<h2>Dépenses</h2><p class="vide">Aucune dépense saisie (onglet Dépenses).</p>`;
+  const D = v.depenses, total = D.reduce((t, d) => t + enEur(v, d), 0);
+  const ligne = (lib, t, gras) => `<tr><td>${gras ? `<b>${lib}</b>` : lib}</td><td>${gras ? `<b>${eur(t)}</b>` : eur(t)}</td><td style="color:var(--muted)">${esc(loc(v, t * v.taux))}</td></tr>`;
+  const parCat = CATS.map(c => [c, D.filter(d => d.cat === c).reduce((t, d) => t + enEur(v, d), 0)]).filter(x => x[1] > 0);
+  const paye = [0, 1].map(k => D.filter(d => (d.payeur || 0) === k).reduce((t, d) => t + enEur(v, d), 0));
+  return `<h2>Dépenses</h2>
+  <div class="kpis"><div><b>${eur(total)}</b><span>coût total · ${esc(loc(v, total * v.taux))}</span></div></div>
+  <h2>Payé par personne</h2>
+  <div class="scroll"><table class="cmp" style="min-width:0;width:100%"><tbody>${[0, 1].map(k => ligne(esc(v.personnes[k]), paye[k])).join('')}</tbody></table></div>
+  <p class="vide" style="font-size:13px">Part de chacun : ${eur(total / 2)}.</p>
+  <h2>Par catégorie</h2>
+  <div class="scroll"><table class="cmp" style="min-width:0;width:100%"><tbody>${parCat.map(([c, t]) => ligne(esc(c), t)).join('')}${ligne('Total', total, true)}</tbody></table></div>`;
 }
 function dlgRegles() {
   const v = S.voyages.get(S.cur), P = v.personnes || ['', ''];
