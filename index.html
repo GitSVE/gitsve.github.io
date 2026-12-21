@@ -309,7 +309,7 @@ function quitterVoyage() {
 function rendreVoyage(id) {
   const v = S.voyages.get(id);
   if (!v) { app.innerHTML = S.charge.v ? '<h1>Voyage introuvable</h1><p><a href="#">Retour à l\'accueil</a></p>' : '<p class="vide">Chargement…</p>'; return; }
-  if (S.cur !== id) { quitterVoyage(); S.cur = id; ecouterEtapes(id); }
+  if (S.cur !== id) { quitterVoyage(); S.cur = id; ecouterEtapes(id); try { localStorage.setItem('carnets-dernier', id); } catch (e) {} }
   document.title = v.titre;
   const cle = id + ':' + S.onglet + ':' + S.lecture;
   if (app.dataset.vue !== cle) {
@@ -747,6 +747,23 @@ function ecouterEtapes(id) {
   }, e => toast('Documents inaccessibles : ' + e.message));
 }
 
+/* ---------- raccourci « + Dépense » (appui long sur l'icône) ---------- */
+let raccourci = new URLSearchParams(location.search).get('action') === 'depense';
+if (raccourci) history.replaceState(null, '', location.pathname + location.hash);
+function voyageRaccourci() {
+  const ok = [...S.voyages.values()].filter(reglesOk), recent = l => l.sort((a, b) => (b.depart || '').localeCompare(a.depart || ''))[0];
+  let dernier = null; try { dernier = localStorage.getItem('carnets-dernier'); } catch (e) {}
+  return recent(ok.filter(v => v.statut === 'en cours')) || ok.find(v => v.id === dernier) || recent(ok);
+}
+function lancerRaccourci() {
+  const v = voyageRaccourci();
+  if (!v) { toast('Réglez d\'abord les dépenses d\'un voyage (onglet Dépenses).'); return false; }
+  history.replaceState(null, '', location.pathname + '#v-' + v.id);
+  S.onglet = 'depenses'; S.vue = 'reel'; S.lecture = false; S.sel = null;
+  rendre(); dlgDepense();
+  return true;
+}
+
 async function demarrer() {
   db = await claude.use('db');
   if (!db) { etat.textContent = 'Stockage local inaccessible.'; app.innerHTML = '<p class="vide">Les données ne sont pas accessibles dans cette vue.</p>'; return; }
@@ -754,6 +771,7 @@ async function demarrer() {
   db.collection('voyages').onSnapshot(s => {
     S.voyages = new Map(s.docs.map(d => { const v = { id: d.id, ...d.data() }; if (Array.isArray(v.depenses)) v.depenses = v.depenses.map(x => ({ ...x, cat: normCat(x.cat) })); return [d.id, v]; }));
     if (!s.metadata.fromCache) { S.charge.v = true; clearTimeout(t); etat.textContent = ''; }
+    if (S.charge.v && raccourci) { raccourci = false; if (lancerRaccourci()) return; }
     if (S.cur && app.dataset.vue?.startsWith(S.cur)) { if (!occupe()) majVoyage(); } else rendre();
   }, e => { clearTimeout(t); etat.textContent = 'Erreur de données : ' + e.message; });
   claude.use('sample').then(f => { sample = f; });
